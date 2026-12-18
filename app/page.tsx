@@ -1,18 +1,9 @@
+import SiteNav from "../components/site-nav";
+
 export default function HomePage() {
   return (
     <main className="shell">
-      <nav className="nav">
-        <span className="brand">Bechedaw<span>.com</span></span>
-        <div className="navLinks">
-          <a href="#browse">Browse Listings</a>
-          <a href="#how-it-works">How it works</a>
-          <a href="#about">About us</a>
-        </div>
-        <div className="navActions">
-          <a className="textButton" href="#login">Log in</a>
-          <a className="button" href="#register">Start selling</a>
-        </div>
-      </nav>
+      <SiteNav />
 
       <section className="hero">
         <p className="eyebrow">A better way to give good things a second life</p>
@@ -21,8 +12,8 @@ export default function HomePage() {
           Bechedaw connects communities through verified sellers, honest listings, and secure checkout.
         </p>
         <div className="heroActions">
-          <a className="button" href="#browse">Explore listings</a>
-          <a className="outlineButton" href="#register">Start selling</a>
+          <a className="button" href="/browse">Explore listings</a>
+          <a className="outlineButton" href="/register">Start selling</a>
         </div>
       </section>
 
