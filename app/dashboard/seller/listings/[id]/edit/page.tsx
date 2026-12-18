@@ -1,2 +1,17 @@
+import { use } from "react";
 import DashboardSubpage from "../../../../../../components/dashboard-subpage";
-export default function EditListingPage() { return <DashboardSubpage title="Edit listing" eyebrow="Seller area" role="Approved seller" links={[{label:"My Listings",href:"/dashboard/seller/listings"},{label:"My Sales",href:"/dashboard/seller/sales"},{label:"Profile",href:"/dashboard/seller/profile"}]}><p className="fieldHint">Critical changes may return an active listing to pending moderation. Sold listings cannot be edited.</p><label>Title<input name="title" /></label><label>Description<textarea name="description" rows={5} /></label><label>Price<input type="number" name="price" /></label><label>Location<input name="location" /></label><label>Replace images<input type="file" name="images" multiple accept="image/*" /></label><button className="button" type="button">Save changes</button></DashboardSubpage>; }
+import ListingForm from "../../../../../../components/listing-form";
+
+export default function EditListingPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return (
+    <DashboardSubpage
+      title="Edit listing"
+      eyebrow="Seller area"
+      role="Approved seller"
+      links={[{ label: "My Listings", href: "/dashboard/seller?section=listings" }, { label: "My Sales", href: "/dashboard/seller?section=sales" }, { label: "Profile", href: "/dashboard/seller?section=profile" }]}
+    >
+      <ListingForm listingId={id} />
+    </DashboardSubpage>
+  );
+}

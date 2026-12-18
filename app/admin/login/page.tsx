@@ -31,7 +31,7 @@ export default function AdminLoginPage() {
       }
 
       window.localStorage.setItem("bechedaw-toast", "Admin login successful");
-      window.location.assign("/");
+      window.location.assign("/dashboard/admin");
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : "Admin login failed");
     } finally {

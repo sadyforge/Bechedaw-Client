@@ -1,2 +1,15 @@
 import DashboardSubpage from "../../../../components/dashboard-subpage";
-export default function BecomeSellerPage() { return <DashboardSubpage title="Become a seller" eyebrow="Seller application" role="Buyer" links={[{label:"My Orders",href:"/dashboard/user/orders"},{label:"My Reviews",href:"/dashboard/user/reviews"},{label:"Profile",href:"/dashboard/user/profile"}]}><p className="eyebrow">Application status</p><h2>Submit your seller application</h2><p className="fieldHint">Your existing buyer account remains active while the application is reviewed.</p><label>Business name<input name="businessName" /></label><label>Business description<textarea rows={5} name="businessDescription" /></label><label>NID/document upload<input type="file" name="document" /></label><button className="button" type="button">Submit application</button></DashboardSubpage>; }
+import BecomeSellerForm from "../../../../components/become-seller-form";
+
+export default function BecomeSellerPage() {
+  return (
+    <DashboardSubpage
+      title="Become a seller"
+      eyebrow="Seller application"
+      role="Buyer"
+      links={[{ label: "My Orders", href: "/dashboard/user?section=orders" }, { label: "My Reviews", href: "/dashboard/user?section=reviews" }, { label: "Profile", href: "/dashboard/user?section=profile" }]}
+    >
+      <BecomeSellerForm />
+    </DashboardSubpage>
+  );
+}

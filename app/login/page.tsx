@@ -14,7 +14,7 @@ export default function LoginPage() {
     const body = await response.json() as { message?: string; error?: { message?: string } };
     if (!response.ok) { setError(body.error?.message ?? body.message ?? "Login failed"); return; }
     window.localStorage.setItem("bechedaw-toast", "Login successful");
-    window.location.assign("/");
+    window.location.assign("/dashboard");
   }
   return <main className="formShell"><a className="brand" href="/">Bechedaw<span>.com</span></a><form className="formCard" onSubmit={submit}><p className="eyebrow">Welcome back</p><h1>Log in</h1><label>Email<input name="email" type="email" required /></label><label>Password<input name="password" type="password" required /></label><button className="button" type="submit">Log in</button>{message && <p className="successMessage">{message}</p>}{error && <p className="errorMessage">{error}</p>}<p className="formFoot">New here? <a href="/register">Create an account</a></p></form></main>;
 }

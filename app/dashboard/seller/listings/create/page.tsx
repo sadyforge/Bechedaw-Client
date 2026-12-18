@@ -1,2 +1,15 @@
 import DashboardSubpage from "../../../../../components/dashboard-subpage";
-export default function CreateListingPage() { return <DashboardSubpage title="Create listing" eyebrow="Seller area" role="Approved seller" links={[{label:"My Listings",href:"/dashboard/seller/listings"},{label:"My Sales",href:"/dashboard/seller/sales"},{label:"Profile",href:"/dashboard/seller/profile"}]}><p className="fieldHint">New listings are saved as pending until an admin approves them.</p><label>Title<input name="title" required /></label><label>Description<textarea name="description" rows={5} required /></label><label>Category<select name="category"><option>Select category</option></select></label><label>Condition<select name="condition"><option>Used - good</option><option>Used - like new</option></select></label><label>Price<input type="number" name="price" min="1" /></label><label>Location<input name="location" /></label><label>Images<input type="file" name="images" multiple accept="image/*" /></label><button className="button" type="button">Submit for approval</button></DashboardSubpage>; }
+import ListingForm from "../../../../../components/listing-form";
+
+export default function CreateListingPage() {
+  return (
+    <DashboardSubpage
+      title="Create listing"
+      eyebrow="Seller area"
+      role="Approved seller"
+      links={[{ label: "My Listings", href: "/dashboard/seller?section=listings" }, { label: "My Sales", href: "/dashboard/seller?section=sales" }, { label: "Profile", href: "/dashboard/seller?section=profile" }]}
+    >
+      <ListingForm />
+    </DashboardSubpage>
+  );
+}
