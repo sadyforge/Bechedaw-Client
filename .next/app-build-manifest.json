@@ -11,15 +11,20 @@
       "static/chunks/main-app.js",
       "static/chunks/app/page.js"
     ],
-    "/dashboard/user/page": [
+    "/dashboard/admin/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/user/page.js"
+      "static/chunks/app/dashboard/admin/page.js"
     ],
-    "/dashboard/user/profile/page": [
+    "/dashboard/user/become-seller/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/dashboard/user/profile/page.js"
+      "static/chunks/app/dashboard/user/become-seller/page.js"
+    ],
+    "/dashboard/seller/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/dashboard/seller/page.js"
     ]
   }
 }

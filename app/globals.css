@@ -100,6 +100,56 @@ a { color: inherit; text-decoration: none; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes toastOut { to { opacity: 0; transform: translateY(-8px); } }
 @media (max-width: 780px) { .dashboardShell { grid-template-columns: 1fr; } .dashboardSide { border-bottom: 1px solid var(--line); border-right: 0; padding: 20px 6vw; } .dashboardRole { margin: 24px 0 10px; } .dashboardNav { display: flex; flex-wrap: wrap; } .dashboardMain { padding: 30px 6vw 60px; } .dashboardGrid, .dashboardSplit, .adminActionGrid { grid-template-columns: 1fr; } .panelHeading { flex-direction: column; } }
+.adminAppShell { background: #f5efe7; display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+.adminSidebar { background: #2e241f; color: #fffaf4; padding: 32px 20px; }
+.adminSidebar .brand { color: #fffaf4; }
+.adminSidebar .brand span { color: #e8a276; }
+.adminProfile { align-items: center; display: flex; gap: 10px; margin: 48px 8px 0; }
+.adminProfile img, .adminProfile > span { align-items: center; background: #a45d3f; border-radius: 50%; color: white; display: inline-flex; font: 700 .9rem Arial, sans-serif; height: 38px; justify-content: center; object-fit: cover; width: 38px; }
+.adminProfile strong, .adminProfile small { display: block; font-family: Arial, sans-serif; }
+.adminProfile strong { font-size: .78rem; }
+.adminProfile small { color: #cbb9ac; font-size: .65rem; margin-top: 4px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adminSidebar .dashboardRole { color: #e8a276; margin: 28px 8px 12px; }
+.adminNav { display: grid; gap: 5px; }
+.adminNav button { align-items: center; background: transparent; border: 0; border-radius: 9px; color: #cbb9ac; cursor: pointer; display: flex; font: .82rem Arial, sans-serif; gap: 12px; padding: 12px; text-align: left; width: 100%; }
+.adminNav button span { color: #e8a276; font-size: 1rem; width: 18px; }
+.adminNav button:hover, .adminNav button.active { background: #503c31; color: #fffaf4; }
+.adminBackLink { color: #cbb9ac; display: block; font: .75rem Arial, sans-serif; margin: 32px 12px; }
+.adminMain { max-width: 1400px; padding: 42px clamp(24px, 5vw, 72px); width: 100%; }
+.adminTopbar { align-items: center; display: flex; justify-content: space-between; margin-bottom: 38px; }
+.adminTopbar h1 { font-size: clamp(2.8rem, 6vw, 5rem); margin: 16px 0 0; }
+.adminLiveBadge { background: #dcece2; border-radius: 999px; color: #2f7658; font: .72rem Arial, sans-serif; padding: 9px 13px; }
+.adminStatGrid { display: grid; gap: 14px; grid-template-columns: repeat(5, 1fr); }
+.adminStat { background: #fffaf4; border: 1px solid #e4d7ca; border-radius: 16px; padding: 20px; }
+.adminStat span, .adminStat small { color: #76675d; display: block; font: .68rem Arial, sans-serif; text-transform: uppercase; }
+.adminStat strong { display: block; font: 2rem Georgia, serif; margin: 22px 0 8px; }
+.adminWelcome, .adminManagement { background: #fffaf4; border: 1px solid #e4d7ca; border-radius: 20px; margin-top: 18px; padding: 30px; }
+.adminWelcome h2, .adminManagement h2 { font-size: 2rem; font-weight: 500; margin: 12px 0; }
+.adminWelcome p, .adminPanelHeading p { color: #76675d; font: .9rem/1.6 Arial, sans-serif; }
+.adminQuickGrid { display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); margin-top: 18px; }
+.adminQuickGrid button { background: #eadfd3; border: 1px solid #e4d7ca; border-radius: 14px; cursor: pointer; padding: 20px; text-align: left; }
+.adminQuickGrid button:hover { border-color: #a45d3f; transform: translateY(-2px); }
+.adminQuickGrid strong, .adminQuickGrid span { display: block; }
+.adminQuickGrid span { color: #76675d; font: .75rem Arial, sans-serif; margin-top: 8px; }
+.adminPanelHeading { align-items: flex-start; display: flex; justify-content: space-between; gap: 24px; }
+.adminToolbar { display: flex; gap: 12px; margin: 24px 0; }
+.adminToolbar input, .adminToolbar select { background: #f5efe7; border: 1px solid #e4d7ca; border-radius: 10px; margin: 0; padding: 12px; width: auto; }
+.adminToolbar input { flex: 1; }
+.adminDataTable { border: 1px solid #e4d7ca; border-radius: 14px; overflow: hidden; }
+.adminTableHead { background: #f1e4d8; display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); padding: 14px; color: #76675d; font: .68rem Arial, sans-serif; text-transform: uppercase; }
+.adminEmpty { padding: 60px 20px; text-align: center; }
+.adminEmpty strong { font: 1.1rem Georgia, serif; }
+.adminEmpty p { color: #76675d; font: .8rem Arial, sans-serif; }
+.sellerApprovalList { display: grid; gap: 12px; margin-top: 24px; }
+.sellerApprovalCard { align-items: center; background: #f8f0e8; border: 1px solid #e4d7ca; border-radius: 14px; display: flex; justify-content: space-between; gap: 20px; padding: 18px; }
+.sellerApprovalCard strong, .sellerApprovalCard small { display: block; font-family: Arial, sans-serif; }
+.sellerApprovalCard small { color: #76675d; font-size: .68rem; margin-top: 5px; }
+.sellerApprovalCard p { color: #76675d; font: .78rem/1.5 Arial, sans-serif; margin: 10px 0 0; max-width: 620px; }
+.sellerApprovalActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sellerApprovalActions .button, .sellerApprovalActions .outlineButton { border: 0; cursor: pointer; margin: 0; }
+@media (max-width: 620px) { .sellerApprovalCard { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 900px) { .adminAppShell { grid-template-columns: 1fr; } .adminSidebar { padding: 24px 6vw; } .adminProfile { margin-top: 28px; } .adminNav { display: flex; flex-wrap: wrap; } .adminNav button { width: auto; } .adminMain { padding: 30px 6vw 60px; } .adminStatGrid { grid-template-columns: repeat(2, 1fr); } .adminQuickGrid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .adminTopbar, .adminPanelHeading { align-items: flex-start; flex-direction: column; } .adminStatGrid { grid-template-columns: 1fr; } .adminToolbar { flex-direction: column; } .adminToolbar input, .adminToolbar select { width: 100%; } .adminTableHead { font-size: .6rem; } }
 .hero { background: var(--paper); border: 1px solid var(--line); border-radius: 28px; margin: 80px auto 28px; max-width: 1200px; padding: clamp(48px, 10vw, 120px) clamp(28px, 9vw, 120px); }
 .eyebrow { color: var(--clay); font-family: Arial, sans-serif; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; }
 h1 { font-size: clamp(3rem, 7vw, 6.6rem); font-weight: 500; letter-spacing: -.07em; line-height: .92; margin: 28px 0; max-width: 850px; }

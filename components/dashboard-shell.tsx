@@ -1,7 +1,5 @@
 "use client";
 
-"use client";
-
 import { ReactNode, useEffect, useState } from "react";
 
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
