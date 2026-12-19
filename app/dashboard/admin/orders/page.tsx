@@ -1,2 +1,19 @@
 import DashboardSubpage from "../../../../components/dashboard-subpage";
-export default function AdminOrdersPage() { return <DashboardSubpage title="Manage orders" eyebrow="Admin area" role="Administrator" links={[{label:"Overview",href:"/dashboard/admin"},{label:"Transactions",href:"/dashboard/admin/transactions"},{label:"Reviews",href:"/dashboard/admin/reviews"}]}><p className="eyebrow">Platform orders</p><h2>All orders</h2><input className="searchBox" placeholder="Search by order ID or user" /><div className="dashboardTable"><div className="tableRow tableHead"><span>Order / user</span><span>Status / payment</span><span>Actions</span></div><div className="emptyDashboard compact"><strong>No orders loaded</strong><p>Filter by status, payment state and date. Refund requests will be handled here.</p></div></div></DashboardSubpage>; }
+import AdminOrdersPanel from "../../../../components/admin-orders-panel";
+
+export default function AdminOrdersPage() {
+  return (
+    <DashboardSubpage
+      title="Manage orders"
+      eyebrow="Admin area"
+      role="Administrator"
+      links={[
+        { label: "Overview", href: "/dashboard/admin" },
+        { label: "Transactions", href: "/dashboard/admin/transactions" },
+        { label: "Reviews", href: "/dashboard/admin/reviews" }
+      ]}
+    >
+      <AdminOrdersPanel />
+    </DashboardSubpage>
+  );
+}

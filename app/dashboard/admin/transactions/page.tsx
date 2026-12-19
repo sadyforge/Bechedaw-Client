@@ -1,2 +1,19 @@
 import DashboardSubpage from "../../../../components/dashboard-subpage";
-export default function AdminTransactionsPage() { return <DashboardSubpage title="Manage transactions" eyebrow="Admin area" role="Administrator" links={[{label:"Overview",href:"/dashboard/admin"},{label:"Orders",href:"/dashboard/admin/orders"},{label:"Users",href:"/dashboard/admin/users"}]}><p className="eyebrow">Payments and refunds</p><h2>Transactions</h2><div className="dashboardTable"><div className="tableRow tableHead"><span>Transaction / order</span><span>Buyer / seller</span><span>Amount / status</span></div><div className="emptyDashboard compact"><strong>No transactions loaded</strong><p>Monitor Stripe payment status, revenue and refund workflows.</p></div></div></DashboardSubpage>; }
+import AdminTransactionsPanel from "../../../../components/admin-transactions-panel";
+
+export default function AdminTransactionsPage() {
+  return (
+    <DashboardSubpage
+      title="Manage transactions"
+      eyebrow="Admin area"
+      role="Administrator"
+      links={[
+        { label: "Overview", href: "/dashboard/admin" },
+        { label: "Orders", href: "/dashboard/admin/orders" },
+        { label: "Users", href: "/dashboard/admin/users" }
+      ]}
+    >
+      <AdminTransactionsPanel />
+    </DashboardSubpage>
+  );
+}

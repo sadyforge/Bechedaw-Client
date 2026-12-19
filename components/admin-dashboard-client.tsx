@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useDashboardAccess } from "./use-dashboard-access";
 import { showToast } from "./toast";
+import AdminOrdersPanel from "./admin-orders-panel";
+import AdminTransactionsPanel from "./admin-transactions-panel";
 
 type Section = "overview" | "users" | "sellers" | "listings" | "categories" | "orders" | "transactions" | "reviews";
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
@@ -65,8 +67,8 @@ export default function AdminDashboardClient() {
         {section === "sellers" && <SellerApprovalPanel />}
         {section === "listings" && <ListingModerationPanel />}
         {section === "categories" && <ManagementPanel title="Manage categories" description="Create, edit, activate or deactivate marketplace categories." columns={["Category", "Description", "Active", "Actions"]} />}
-        {section === "orders" && <ManagementPanel title="Manage orders" description="Search orders, inspect fulfillment and handle refund requests." columns={["Order / user", "Payment", "Order status", "Actions"]} />}
-        {section === "transactions" && <ManagementPanel title="Manage transactions" description="Monitor payment transactions and platform revenue." columns={["Transaction", "Order", "Amount", "Status"]} />}
+        {section === "orders" && <AdminOrdersPanel />}
+        {section === "transactions" && <AdminTransactionsPanel />}
         {section === "reviews" && <ManagementPanel title="Manage reviews" description="Moderate abusive or fraudulent buyer reviews." columns={["Reviewer / listing", "Rating", "Comment", "Actions"]} />}
       </section>
     </main>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 type Props = {
@@ -11,6 +12,8 @@ type Props = {
   cancelLabel?: string;
   destructive?: boolean;
   loading?: boolean;
+  confirmDisabled?: boolean;
+  children?: ReactNode;
   onConfirm: () => void;
   onOpenChange: (open: boolean) => void;
 };
@@ -24,6 +27,8 @@ export default function ConfirmDialog({
   cancelLabel = "Cancel",
   destructive = false,
   loading = false,
+  confirmDisabled = false,
+  children,
   onConfirm,
   onOpenChange
 }: Props) {
@@ -74,9 +79,10 @@ export default function ConfirmDialog({
           <h3 className="dialogTitle" id="confirm-dialog-title">{title}</h3>
           <p className="dialogDescription" id="confirm-dialog-description">{description}</p>
         </div>
+        {children}
         <div className="dialogFooter">
           <button className="outlineButton" type="button" disabled={loading} onClick={() => changeRef.current(false)}>{cancelLabel}</button>
-          <button className={destructive ? "button dialogDestructive" : "button"} type="button" ref={confirmRef} disabled={loading} onClick={onConfirm}>{loading ? "Working..." : confirmLabel}</button>
+          <button className={destructive ? "button dialogDestructive" : "button"} type="button" ref={confirmRef} disabled={loading || confirmDisabled} onClick={onConfirm}>{loading ? "Working..." : confirmLabel}</button>
         </div>
       </div>
     </div>,
