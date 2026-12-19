@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import ToastHost from "../components/toast";
+import { WishlistProvider } from "../components/wishlist-context";
 
 export const metadata: Metadata = {
   title: "Bechedaw.com",
@@ -9,7 +11,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning><WishlistProvider><ToastHost />{children}</WishlistProvider></body>
     </html>
   );
 }

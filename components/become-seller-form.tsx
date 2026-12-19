@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { showToast } from "./toast";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
 
@@ -24,8 +25,10 @@ export default function BecomeSellerForm({ onSubmitted }: { onSubmitted?: () => 
     setSaving(true);
     setMessage("");
     setError("");
+    // React clears event.currentTarget after an await; keep the form element up front.
+    const formElement = event.currentTarget;
     try {
-      const form = new FormData(event.currentTarget);
+      const form = new FormData(formElement);
       const file = form.get("document");
       if (!(file instanceof File) || file.size === 0) throw new Error("Please upload your NID or supporting document");
       const uploadForm = new FormData();
@@ -47,8 +50,9 @@ export default function BecomeSellerForm({ onSubmitted }: { onSubmitted?: () => 
       const body = await response.json() as { message?: string };
       if (!response.ok) throw new Error(body.message || "Application submission failed");
       setMessage("Application submitted. Your buyer account stays active while it is reviewed.");
+      showToast("Application submitted successfully");
       setApplication({ businessName: String(form.get("businessName")), businessDescription: String(form.get("businessDescription")), status: "pending" });
-      event.currentTarget.reset();
+      formElement.reset();
       onSubmitted?.();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Application submission failed");

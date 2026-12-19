@@ -54,6 +54,33 @@ type LayoutConfig<Route extends LayoutRoutes = LayoutRoutes> = {
   type __Unused = __Check
 }
 
+// Validate ../../app/checkout/[listingId]/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/checkout/[listingId]">> = Specific
+  const handler = {} as typeof import("../../app/checkout/[listingId]/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/checkout/cancelled/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/checkout/cancelled">> = Specific
+  const handler = {} as typeof import("../../app/checkout/cancelled/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/checkout/success/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/checkout/success">> = Specific
+  const handler = {} as typeof import("../../app/checkout/success/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../app/dashboard/admin/categories/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/dashboard/admin/categories">> = Specific
@@ -198,6 +225,15 @@ type LayoutConfig<Route extends LayoutRoutes = LayoutRoutes> = {
   type __Unused = __Check
 }
 
+// Validate ../../app/dashboard/seller/purchases/[id]/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/dashboard/seller/purchases/[id]">> = Specific
+  const handler = {} as typeof import("../../app/dashboard/seller/purchases/[id]/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../app/dashboard/seller/purchases/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/dashboard/seller/purchases">> = Specific
@@ -211,6 +247,15 @@ type LayoutConfig<Route extends LayoutRoutes = LayoutRoutes> = {
 {
   type __IsExpected<Specific extends AppPageConfig<"/dashboard/seller/sales">> = Specific
   const handler = {} as typeof import("../../app/dashboard/seller/sales/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/dashboard/seller/wishlist/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/dashboard/seller/wishlist">> = Specific
+  const handler = {} as typeof import("../../app/dashboard/seller/wishlist/page.js")
   type __Check = __IsExpected<typeof handler>
   // @ts-ignore
   type __Unused = __Check
@@ -265,6 +310,15 @@ type LayoutConfig<Route extends LayoutRoutes = LayoutRoutes> = {
 {
   type __IsExpected<Specific extends AppPageConfig<"/dashboard/user/reviews">> = Specific
   const handler = {} as typeof import("../../app/dashboard/user/reviews/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/dashboard/user/wishlist/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/dashboard/user/wishlist">> = Specific
+  const handler = {} as typeof import("../../app/dashboard/user/wishlist/page.js")
   type __Check = __IsExpected<typeof handler>
   // @ts-ignore
   type __Unused = __Check

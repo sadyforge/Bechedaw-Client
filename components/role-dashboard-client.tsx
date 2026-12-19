@@ -5,12 +5,15 @@ import { useDashboardAccess } from "./use-dashboard-access";
 import BecomeSellerForm from "./become-seller-form";
 import ListingForm from "./listing-form";
 import ProfileSettingsForm from "./profile-settings-form";
+import ConfirmDialog from "./confirm-dialog";
+import { showToast } from "./toast";
 
 type Role = "buyer" | "seller";
 type Section = "overview" | "listings" | "create" | "edit" | "sales" | "purchases" | "orders" | "reviews" | "become-seller" | "profile";
 type NavigationItem = { id: Section; label: string; icon: string };
 
 type Listing = { _id: string; title: string; status: string; priceMinor: number; currency?: string; location?: string; createdAt?: string; rejectionReason?: string };
+type WishlistItem = { _id: string; title: string; description: string; images: string[]; priceMinor: number; currency?: string; condition?: string | null; location?: string; status: string; available: boolean };
 type Order = {
   _id: string;
   orderNumber: string;
@@ -119,7 +122,7 @@ export default function RoleDashboardClient({ role }: { role: Role }) {
         {section === "create" && <ListingForm onCancel={() => go("listings")} onSubmitted={() => { reload(); go("listings"); }} />}
         {section === "edit" && editingId && <ListingForm listingId={editingId} onCancel={() => go("listings")} onSubmitted={() => { reload(); go("listings"); }} />}
         {section === "sales" && <SalesPanel refreshKey={refreshKey} onChanged={reload} />}
-        {section === "purchases" && <OrdersPanel refreshKey={refreshKey} onChanged={reload} />}
+        {section === "purchases" && <OrdersPanel refreshKey={refreshKey} onChanged={reload} isSeller />}
         {section === "orders" && <OrdersPanel refreshKey={refreshKey} onChanged={reload} />}
         {section === "reviews" && <ReviewsPanel refreshKey={refreshKey} />}
         {section === "become-seller" && <BecomeSellerForm />}
@@ -191,18 +194,24 @@ function usePanelData<T>(path: string, refreshKey: number) {
 function ListingsPanel({ refreshKey, onEdit, onChanged, onCreate }: { refreshKey: number; onEdit: (id: string) => void; onChanged: () => void; onCreate: () => void }) {
   const { items, error, loading, setItems } = usePanelData<Listing>("/listings/mine", refreshKey);
   const [message, setMessage] = useState("");
+  const [pendingRemoval, setPendingRemoval] = useState<Listing | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   async function remove(id: string) {
-    if (!window.confirm("Remove this listing?")) return;
+    setMessage("");
+    setRemoving(true);
     try {
       const response = await fetch(`${apiBaseUrl}/listings/${id}`, { method: "DELETE", credentials: "include" });
       const body = await response.json() as { message?: string };
       if (!response.ok) throw new Error(body.message || "Could not remove listing");
       setItems((current) => current.filter((item) => item._id !== id));
       setMessage("Listing removed");
+      showToast("Listing removed");
       onChanged();
     } catch (removeError) {
       setMessage(removeError instanceof Error ? removeError.message : "Could not remove listing");
+    } finally {
+      setRemoving(false);
     }
   }
 
@@ -217,7 +226,67 @@ function ListingsPanel({ refreshKey, onEdit, onChanged, onCreate }: { refreshKey
           <div><strong>{item.title}</strong><small>{formatMoney(item.priceMinor)} · {item.location ?? "Location not set"}</small><p>Status: {item.status}{item.rejectionReason ? ` · ${item.rejectionReason}` : ""}</p></div>
           <div className="sellerApprovalActions">
             <button className="button" type="button" onClick={() => onEdit(item._id)}>Edit</button>
-            <button className="outlineButton" type="button" disabled={item.status === "sold" || item.status === "removed"} onClick={() => remove(item._id)}>Remove</button>
+            <button className="outlineButton" type="button" disabled={item.status === "sold" || item.status === "removed"} onClick={() => setPendingRemoval(item)}>Remove</button>
+          </div>
+        </article>
+      ))}</div>}
+      {message && <p className="successMessage">{message}</p>}
+      <ConfirmDialog
+        open={Boolean(pendingRemoval)}
+        onOpenChange={(open) => { if (!open) setPendingRemoval(null); }}
+        title="Remove this listing?"
+        description={pendingRemoval ? `“${pendingRemoval.title}” will be removed from your listings and from the marketplace. This cannot be undone.` : "This listing will be removed."}
+        confirmLabel="Remove listing"
+        destructive
+        loading={removing}
+        onConfirm={async () => {
+          if (!pendingRemoval) return;
+          await remove(pendingRemoval._id);
+          setPendingRemoval(null);
+        }}
+      />
+    </section>
+  );
+}
+
+export function WishlistPanel({ refreshKey = 0, onChanged }: { refreshKey?: number; onChanged?: () => void }) {
+  const { items, error, loading, setItems } = usePanelData<WishlistItem>("/users/me/wishlist", refreshKey);
+  const [message, setMessage] = useState("");
+
+  async function remove(id: string) {
+    setMessage("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/users/me/wishlist/${encodeURIComponent(id)}`, { method: "DELETE", credentials: "include" });
+      const body = await response.json() as { message?: string };
+      if (!response.ok) throw new Error(body.message || "Could not remove from wishlist");
+      setItems((current) => current.filter((item) => item._id !== id));
+      setMessage("Removed from wishlist");
+      showToast("Removed from wishlist");
+      onChanged?.();
+    } catch (removeError) {
+      setMessage(removeError instanceof Error ? removeError.message : "Could not remove from wishlist");
+    }
+  }
+
+  return (
+    <section className="adminManagement">
+      <div className="adminPanelHeading"><div><p className="eyebrow">Saved items</p><h2>My wishlist</h2><p>Listings you saved while browsing. Unavailable items stay listed until you remove them.</p></div><span className="adminLiveBadge">{items.length} saved</span></div>
+      {loading && <div className="adminEmpty"><strong>Loading wishlist...</strong></div>}
+      {error && <p className="errorMessage">{error}</p>}
+      {!loading && !error && items.length === 0 && <EmptyState title="No saved listings yet" description="Tap the heart on a listing to keep it here for later." />}
+      {items.length > 0 && <div className="listingGrid">{items.map((item) => (
+        <article className="listingCard" key={item._id}>
+          <div className="listingCardLink">
+            <div className="listingImage">{item.images[0] ? <img src={item.images[0]} alt={item.title} /> : <span>Bechedaw</span>}</div>
+            <div className="listingCardBody">
+              <span className="condition">{item.condition ?? "Unavailable"}</span>
+              <h2>{item.title}</h2>
+              <strong>{formatMoney(item.priceMinor)}</strong>
+              <div className="buttonRow">
+                {item.available ? <a className="outlineButton" href={`/listings/${item._id}`}>View Details</a> : <span className="statusBadge">{item.status === "deleted" ? "No longer available" : item.status}</span>}
+                <button className="textButton" type="button" onClick={() => remove(item._id)}>Remove</button>
+              </div>
+            </div>
           </div>
         </article>
       ))}</div>}
@@ -260,7 +329,7 @@ function SalesPanel({ refreshKey, onChanged }: { refreshKey: number; onChanged: 
   );
 }
 
-function OrdersPanel({ refreshKey, onChanged }: { refreshKey: number; onChanged: () => void }) {
+function OrdersPanel({ refreshKey, onChanged, isSeller = false }: { refreshKey: number; onChanged: () => void; isSeller?: boolean }) {
   const { items, error, loading, setItems } = usePanelData<Order>("/orders", refreshKey);
   const [message, setMessage] = useState("");
   const [reviewOrderId, setReviewOrderId] = useState<string | null>(null);
@@ -280,14 +349,15 @@ function OrdersPanel({ refreshKey, onChanged }: { refreshKey: number; onChanged:
 
   return (
     <section className="adminManagement">
-      <div className="adminPanelHeading"><div><p className="eyebrow">Buyer capability</p><h2>My orders</h2><p>Orders you placed. Delivered paid orders can be reviewed.</p></div></div>
+      <div className="adminPanelHeading"><div><p className="eyebrow">{isSeller ? "Seller area" : "Buyer capability"}</p><h2>{isSeller ? "My purchases" : "My orders"}</h2><p>Orders you placed. Delivered paid orders can be reviewed.</p></div></div>
       {loading && <div className="adminEmpty"><strong>Loading orders...</strong></div>}
       {error && <p className="errorMessage">{error}</p>}
-      {!loading && !error && items.length === 0 && <EmptyState title="No orders found" description="Orders will show listing title, amount, payment status and delivery status." />}
+      {!loading && !error && items.length === 0 && <EmptyState title={isSeller ? "No purchases found" : "No orders found"} description="Orders will show listing title, amount, payment status and delivery status." />}
       {items.length > 0 && <div className="sellerApprovalList">{items.map((item) => (
         <article className="sellerApprovalCard" key={item._id}>
           <div><strong>{item.listingSnapshot?.title ?? item.orderNumber}</strong><small>{item.orderNumber} · {formatMoney(item.amountMinor)}</small><p>Payment: {item.financialStatus} · Fulfillment: {item.fulfillmentStatus}</p></div>
           <div className="sellerApprovalActions">
+            <a className="outlineButton" href={isSeller ? `/dashboard/seller/purchases/${item._id}` : `/dashboard/user/orders/${item._id}`}>View details</a>
             {item.financialStatus === "paid" && item.fulfillmentStatus === "shipped" && <button className="button" type="button" onClick={() => deliver(item._id)}>Mark delivered</button>}
             {item.financialStatus === "paid" && item.fulfillmentStatus === "delivered" && <button className="outlineButton" type="button" onClick={() => setReviewOrderId(item._id)}>Write review</button>}
           </div>

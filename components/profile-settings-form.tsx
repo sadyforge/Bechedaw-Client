@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { showToast } from "./toast";
 
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
@@ -32,6 +33,7 @@ export default function ProfileSettingsForm({ seller = false }: { seller?: boole
       const body = await response.json() as { message?: string };
       if (!response.ok) throw new Error(body.message || "Profile update failed");
       setMessage("Profile updated successfully");
+      showToast("Profile updated successfully");
       setAccount((current) => ({ ...current, name: String(form.get("name") ?? current.name), image, phone: String(form.get("phone") ?? ""), address: String(form.get("address") ?? "") }));
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Profile update failed"); }
     finally { setSaving(false); }

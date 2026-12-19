@@ -1,6 +1,8 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { showToast } from "./toast";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
 
@@ -21,6 +23,16 @@ type Props = {
   onCancel?: () => void;
 };
 
+/** IDs match backend/scripts/seed-categories.ts so fallback choices are valid on submit. */
+const FALLBACK_CATEGORIES: Category[] = [
+  { _id: "65f1a0c2b9d44e7a8c001020", name: "Electronics" },
+  { _id: "65f1a0c2b9d44e7a8c001021", name: "Furniture" },
+  { _id: "65f1a0c2b9d44e7a8c001022", name: "Vehicles" },
+  { _id: "65f1a0c2b9d44e7a8c001023", name: "Books" },
+  { _id: "65f1a0c2b9d44e7a8c001024", name: "Fashion" },
+  { _id: "65f1a0c2b9d44e7a8c001025", name: "Home Appliances" }
+];
+
 /** Shared create/edit form. Used by the standalone pages and the in-dashboard panel. */
 export default function ListingForm({ listingId, onSubmitted, onCancel }: Props) {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -32,22 +44,34 @@ export default function ListingForm({ listingId, onSubmitted, onCancel }: Props)
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [condition, setCondition] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const router = useRouter();
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch(`${apiBaseUrl}/categories?activeOnly=true`).then((response) => response.json() as Promise<{ data?: Category[] }>),
+      fetch(`${apiBaseUrl}/categories?activeOnly=true`)
+        .then((response) => response.json() as Promise<{ data?: Category[] }>)
+        .catch(() => ({ data: [] as Category[] })),
       listingId
         ? fetch(`${apiBaseUrl}/listings/mine/${listingId}`, { credentials: "include", cache: "no-store" }).then((response) => response.ok ? response.json() as Promise<{ data?: Listing }> : null)
         : Promise.resolve(null)
     ])
       .then(([categoryBody, listingBody]) => {
         if (!active) return;
-        setCategories(categoryBody.data ?? []);
-        if (listingBody?.data) {
-          setListing(listingBody.data);
-          setExistingImages(listingBody.data.images ?? []);
+        const options = categoryBody.data?.length ? [...categoryBody.data] : [...FALLBACK_CATEGORIES];
+        const loaded = listingBody?.data;
+        if (loaded && !options.some((category) => category._id === loaded.categoryId)) {
+          options.push({ _id: loaded.categoryId, name: "Current category" });
+        }
+        setCategories(options);
+        if (loaded) {
+          setListing(loaded);
+          setExistingImages(loaded.images ?? []);
+          setCategoryId(loaded.categoryId ?? "");
+          setCondition(loaded.condition ?? "");
         } else if (listingId) setError("Could not load this listing");
       })
       .catch(() => { if (active) setError("Could not load form data"); })
@@ -75,28 +99,42 @@ export default function ListingForm({ listingId, onSubmitted, onCancel }: Props)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // React clears event.currentTarget after the handler yields; keep a reference before awaiting.
+    const formElement = event.currentTarget;
     setSaving(true);
     setMessage("");
     setError("");
     try {
-      const form = new FormData(event.currentTarget);
+      const form = new FormData(formElement);
       if (!existingImages.length && !files.length) throw new Error("Please upload at least one product image");
+
+      const categoryId = String(form.get("categoryId") ?? "");
+      const condition = String(form.get("condition") ?? "");
+      const priceInput = Number(form.get("price"));
+      if (!categoryId) throw new Error("Please select a category");
+      if (!condition) throw new Error("Please select a condition");
+      if (!Number.isFinite(priceInput) || priceInput <= 0) throw new Error("Price must be greater than 0");
+
       const uploaded: string[] = [];
       for (const file of files) {
         const upload = new FormData();
         upload.append("file", file);
         const uploadResponse = await fetch(`${apiBaseUrl}/uploads/image`, { method: "POST", body: upload });
-        const uploadBody = await uploadResponse.json() as { data?: { url: string }; message?: string };
-        if (!uploadResponse.ok || !uploadBody.data?.url) throw new Error(uploadBody.message || "Image upload failed");
+        const uploadBody = await uploadResponse.json() as { data?: { url: string }; message?: string; errorSources?: Array<{ path: string; message: string }> };
+        if (!uploadResponse.ok || !uploadBody.data?.url) {
+          const detail = uploadBody.errorSources?.map((item) => `${item.path}: ${item.message}`).join(", ");
+          throw new Error(detail ? `${uploadBody.message}: ${detail}` : (uploadBody.message || "Image upload failed"));
+        }
         uploaded.push(uploadBody.data.url);
       }
+
       const payload = {
-        title: form.get("title"),
-        description: form.get("description"),
-        categoryId: form.get("categoryId"),
-        condition: form.get("condition"),
-        location: form.get("location"),
-        priceMinor: Math.round(Number(form.get("price")) * 100),
+        title: String(form.get("title") ?? "").trim(),
+        description: String(form.get("description") ?? "").trim(),
+        categoryId,
+        condition,
+        location: String(form.get("location") ?? "").trim(),
+        priceMinor: Math.round(priceInput * 100),
         images: [...existingImages, ...uploaded]
       };
       const response = await fetch(listingId ? `${apiBaseUrl}/listings/${listingId}` : `${apiBaseUrl}/listings`, {
@@ -105,16 +143,29 @@ export default function ListingForm({ listingId, onSubmitted, onCancel }: Props)
         credentials: "include",
         body: JSON.stringify(payload)
       });
-      const body = await response.json() as { message?: string };
-      if (!response.ok) throw new Error(body.message || "Listing submission failed");
-      setMessage(listingId ? "Listing updated" : "Listing submitted for admin approval");
-      if (!listingId) {
-        event.currentTarget.reset();
-        setFiles([]);
-        setPreviews([]);
-        setExistingImages([]);
+      const body = await response.json() as { message?: string; errorSources?: Array<{ path: string; message: string }> };
+      if (!response.ok) {
+        const detail = body.errorSources?.map((item) => `${item.path}: ${item.message}`).join(", ");
+        throw new Error(detail ? `${body.message}: ${detail}` : (body.message || "Listing submission failed"));
       }
-      onSubmitted?.();
+      const successMessage = listingId ? "Listing updated" : "Listing submitted for admin approval";
+      // Standalone create page redirects; embedded panels use their own onSubmitted handler.
+      const shouldRedirect = !listingId && !onSubmitted;
+      setMessage(successMessage);
+      showToast(successMessage, { forNavigation: shouldRedirect });
+      if (shouldRedirect) {
+        router.push("/dashboard/seller/listings");
+      } else {
+        if (!listingId) {
+          formElement.reset();
+          setFiles([]);
+          setPreviews([]);
+          setExistingImages([]);
+          setCategoryId("");
+          setCondition("");
+        }
+        onSubmitted?.();
+      }
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Listing submission failed");
     } finally {
@@ -142,8 +193,8 @@ export default function ListingForm({ listingId, onSubmitted, onCancel }: Props)
       <section className="listingFormSection">
         <div className="sectionTitle"><span>02</span><div><h3>Category and price</h3><p>Help buyers find and understand your item.</p></div></div>
         <div className="listingFieldGrid three">
-          <label>Category<select name="categoryId" defaultValue={listing?.categoryId ?? ""} required><option value="">Select category</option>{categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}</select></label>
-          <label>Condition<select name="condition" defaultValue={listing?.condition ?? ""} required><option value="">Select condition</option><option value="new">New</option><option value="like-new">Like new</option><option value="used">Used</option><option value="refurbished">Refurbished</option></select></label>
+          <label>Category<select name="categoryId" value={categoryId} onChange={(event) => setCategoryId(event.target.value)} ><option value="" disabled>Select category</option>{categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}</select></label>
+          <label>Condition<select name="condition" value={condition} onChange={(event) => setCondition(event.target.value)} required><option value="" disabled>Select condition</option><option value="new">New</option><option value="like-new">Like new</option><option value="used">Used</option><option value="refurbished">Refurbished</option></select></label>
           <label>Price (BDT)<input type="number" name="price" defaultValue={listing ? listing.priceMinor / 100 : ""} min="1" step="0.01" placeholder="0.00" required /></label>
         </div>
       </section>

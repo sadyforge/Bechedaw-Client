@@ -1,2 +1,9 @@
-import DashboardSubpage from "../../../../../components/dashboard-subpage";
-export default function OrderDetailsPage() { return <DashboardSubpage title="Order details" eyebrow="Buyer area" role="Buyer" links={[{label:"My Orders",href:"/dashboard/user?section=orders"},{label:"My Reviews",href:"/dashboard/user?section=reviews"},{label:"Profile",href:"/dashboard/user?section=profile"}]}><p className="eyebrow">Order timeline</p><h2>Order details</h2><div className="detailGrid"><div><p className="muted">Listing and seller information</p><div className="emptyDashboard compact"><strong>Order will appear here</strong><p>Listing title, seller, amount, payment status and shipping timeline.</p></div></div><div><p className="muted">Actions</p><button className="button" type="button">Mark as delivered</button><button className="outlineButton" type="button">Leave a review</button><button className="outlineButton" type="button">Download receipt</button></div></div></DashboardSubpage>; }
+"use client";
+
+import { use } from "react";
+import OrderDetailsView from "../../../../../components/order-details-view";
+
+export default function OrderDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  return <OrderDetailsView id={id} workspace="buyer" />;
+}

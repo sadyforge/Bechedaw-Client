@@ -1,7 +1,10 @@
 {
-  "/dashboard/seller/page": "app/dashboard/seller/page.js",
+  "/listings/[id]/page": "app/listings/[id]/page.js",
+  "/checkout/[listingId]/page": "app/checkout/[listingId]/page.js",
   "/page": "app/page.js",
-  "/login/page": "app/login/page.js",
-  "/register/page": "app/register/page.js",
+  "/dashboard/user/page": "app/dashboard/user/page.js",
+  "/checkout/success/page": "app/checkout/success/page.js",
+  "/dashboard/user/orders/[id]/page": "app/dashboard/user/orders/[id]/page.js",
+  "/dashboard/seller/page": "app/dashboard/seller/page.js",
   "/dashboard/admin/page": "app/dashboard/admin/page.js"
 }
