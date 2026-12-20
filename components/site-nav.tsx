@@ -37,7 +37,7 @@ export default function SiteNav() {
   return <>
     <nav className="nav">
       <a className="brand" href="/">Bechedaw<span>.com</span></a>
-      <div className="navLinks"><a href="/browse">Browse Listings</a><a href="/#how-it-works">How it works</a><a href="/#about">About us</a></div>
+      <div className="navLinks"><a href="/browse">Browse Listings</a><a href="/assistant">AI Assistant</a><a href="/#how-it-works">How it works</a><a href="/about">About us</a></div>
       {!user ? <div className="navActions"><a className="textButton" href="/login">Log in</a><a className="button" href="/register">Start selling</a></div> : <div className="userMenu">
         <details><summary><span className="avatar">{user.image ? <img src={user.image} alt="" /> : initials}</span><span className="userLabel">{user.name ?? user.email}<small>{user.role === "seller" && user.sellerStatus === "rejected" ? "Seller application rejected" : user.role === "seller" && !approvedSeller ? "Seller application pending" : user.role}</small></span></summary>
           <div className="userDropdown"><div className="dropdownHeader"><strong>{user.name ?? "Welcome back"}</strong><span>{user.email}</span></div><a href={dashboardHref}>Dashboard</a>{approvedSeller && <a href={listingsHref}>My Listings</a>}{user.role !== "admin" && <a href={ordersHref}>My Orders</a>}{user.role !== "admin" && <a href={wishlistHref}>My Wishlist</a>}<a href={profileHref}>Profile Settings</a><button type="button" onClick={logout}>Log out <span>↗</span></button></div>

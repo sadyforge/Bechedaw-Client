@@ -1,6 +1,64 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import ListingCard, { type ListingCardData } from "../components/listing-card";
 import SiteNav from "../components/site-nav";
+import SiteFooter from "../components/site-footer";
+import { apiRequest } from "../lib/api/client";
 
 export default function HomePage() {
+  const [listings, setListings] = useState<ListingCardData[]>([]);
+  const [categories, setCategories] = useState<Array<{ _id: string; name: string; image?: string | null }>>([]);
+  const [testimonials, setTestimonials] = useState<Array<{
+    _id: string;
+    rating: number;
+    comment: string;
+    listingName: string;
+    reviewer: { name: string; image: string | null };
+  }>>([]);
+  const [listingsLoading, setListingsLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [errors, setErrors] = useState<{ listings?: string; categories?: string; testimonials?: string }>({});
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+
+    void apiRequest<ListingCardData[]>("/listings?featured=true&page=1&limit=6", options)
+      .then((response) => setListings(response.data))
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          setErrors((current) => ({ ...current, listings: error instanceof Error ? error.message : "Unable to load featured listings" }));
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setListingsLoading(false); });
+
+    void apiRequest<Array<{ _id: string; name: string; image?: string | null }>>("/categories?activeOnly=true", options)
+      .then((response) => setCategories(response.data))
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          setErrors((current) => ({ ...current, categories: error instanceof Error ? error.message : "Unable to load categories" }));
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setCategoriesLoading(false); });
+
+    void apiRequest<Array<{
+      _id: string;
+      rating: number;
+      comment: string;
+      listingName: string;
+      reviewer: { name: string; image: string | null };
+    }>>("/testimonials", options)
+      .then((response) => setTestimonials(response.data))
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          setErrors((current) => ({ ...current, testimonials: error instanceof Error ? error.message : "Unable to load customer reviews" }));
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
+
   return (
     <main className="shell">
       <SiteNav />
@@ -11,19 +69,93 @@ export default function HomePage() {
         <p className="heroCopy">
           Bechedaw connects communities through verified sellers, honest listings, and secure checkout.
         </p>
+        <form className="heroSearch" action="/browse" method="get" role="search">
+          <label htmlFor="homepage-search">Find something you love</label>
+          <div>
+            <input id="homepage-search" type="search" name="search" placeholder="Search listings..." />
+            <button className="button" type="submit">Search</button>
+          </div>
+        </form>
         <div className="heroActions">
           <a className="button" href="/browse">Explore listings</a>
+          <a className="outlineButton" href="/assistant">Ask the AI assistant</a>
           <a className="outlineButton" href="/register">Start selling</a>
         </div>
       </section>
 
-      <section className="featureGrid" id="how-it-works">
-        <article><span>01</span><h2>Create your account</h2><p>Join as a buyer or begin your seller application.</p></article>
-        <article><span>02</span><h2>Discover or list</h2><p>Browse real listings or submit your own for moderation.</p></article>
-        <article><span>03</span><h2>Pay securely</h2><p>Complete a protected Stripe Checkout payment.</p></article>
+      <section className="homeSection" aria-labelledby="featured-heading">
+        <div className="sectionHeading">
+          <div><p className="eyebrow">Good finds, chosen for you</p><h2 id="featured-heading">Featured listings</h2></div>
+          <a className="textButton" href="/browse">Browse all listings <span aria-hidden="true">↗</span></a>
+        </div>
+        {listingsLoading && <p className="stateMessage">Loading featured listings...</p>}
+        {!listingsLoading && errors.listings && <p className="stateMessage errorMessage" role="alert">{errors.listings}</p>}
+        {!listingsLoading && !errors.listings && listings.length === 0 && <p className="stateMessage">No featured listings are available right now.</p>}
+        {!errors.listings && listings.length > 0 && <div className="listingGrid">{listings.map((listing) => <ListingCard key={listing._id} listing={listing} />)}</div>}
       </section>
 
-      <footer id="about">Bechedaw.com — thoughtful commerce for everyday communities.</footer>
+      <section className="homeSection" aria-labelledby="categories-heading">
+        <div className="sectionHeading">
+          <div><p className="eyebrow">Explore the marketplace</p><h2 id="categories-heading">Popular categories</h2></div>
+        </div>
+        {categoriesLoading && <p className="stateMessage">Loading categories...</p>}
+        {!categoriesLoading && errors.categories && <p className="stateMessage errorMessage" role="alert">{errors.categories}</p>}
+        {!categoriesLoading && !errors.categories && categories.length === 0 && <p className="stateMessage">No categories are available right now.</p>}
+        {!errors.categories && categories.length > 0 && <div className="categoryGrid">
+          {categories.map((category) => <a className="categoryCard" href={`/browse?category=${encodeURIComponent(category._id)}`} key={category._id}>
+            {category.image ? <img src={category.image} alt="" /> : <span className="categoryInitial" aria-hidden="true">{category.name.slice(0, 1)}</span>}
+            <strong>{category.name}</strong><span aria-hidden="true">↗</span>
+          </a>)}
+        </div>}
+      </section>
+
+      <section className="homeSection howSection" id="how-it-works" aria-labelledby="how-heading">
+        <div className="sectionHeading">
+          <div><p className="eyebrow">Simple by design</p><h2 id="how-heading">How Bechedaw works</h2></div>
+        </div>
+        <div className="featureGrid">
+          <article><span>01</span><h3>Create your account</h3><p>Join as a buyer or begin your seller application.</p></article>
+          <article><span>02</span><h3>Discover or list</h3><p>Browse real listings or submit your own for moderation.</p></article>
+          <article><span>03</span><h3>Pay securely</h3><p>Complete a protected Stripe Checkout payment.</p></article>
+        </div>
+      </section>
+
+      <section className="homeSection trustSection" aria-labelledby="trust-heading">
+        <div className="sectionHeading">
+          <div><p className="eyebrow">A marketplace with care</p><h2 id="trust-heading">Why choose Bechedaw?</h2></div>
+        </div>
+        <div className="trustGrid">
+          <article><span aria-hidden="true">✓</span><h3>Verified sellers</h3><p>Seller applications are reviewed before marketplace privileges are approved.</p></article>
+          <article><span aria-hidden="true">⌕</span><h3>Moderated listings</h3><p>Listings are checked before they become available to buyers.</p></article>
+          <article><span aria-hidden="true">◇</span><h3>Secure payments</h3><p>Checkout is handled through a protected payment flow.</p></article>
+          <article><span aria-hidden="true">☆</span><h3>Community reviews</h3><p>Buyers can share feedback after a paid order is delivered.</p></article>
+          <article><span aria-hidden="true">✦</span><h3>AI shopping assistant</h3><p>Get help finding the right item with Bechedaw’s AI assistant.</p></article>
+        </div>
+      </section>
+
+      {testimonials.length > 0 && <section className="homeSection testimonialsSection" aria-labelledby="testimonials-heading">
+        <div className="sectionHeading">
+          <div><p className="eyebrow">From our community</p><h2 id="testimonials-heading">Customer testimonials</h2></div>
+        </div>
+        <div className="testimonialGrid">
+          {testimonials.map((testimonial) => <article className="testimonialCard" key={testimonial._id}>
+            <p className="testimonialRating" aria-label={`Rated ${testimonial.rating} out of 5`}>{"★".repeat(testimonial.rating)}{"☆".repeat(5 - testimonial.rating)}</p>
+            <blockquote>“{testimonial.comment}”</blockquote>
+            <div className="testimonialAuthor">
+              {testimonial.reviewer.image && <img src={testimonial.reviewer.image} alt="" />}
+              <div><strong>{testimonial.reviewer.name}</strong><span>Buyer · {testimonial.listingName}</span></div>
+            </div>
+          </article>)}
+        </div>
+      </section>}
+      {errors.testimonials && <p className="homeDataError" role="alert">Customer reviews could not be loaded: {errors.testimonials}</p>}
+
+      <section className="sellerCta" aria-labelledby="seller-cta-heading">
+        <div><p className="eyebrow">Make room for something new</p><h2 id="seller-cta-heading">Give your good things a new home.</h2><p>Join the community and start selling with Bechedaw.</p></div>
+        <a className="button" href="/register">Start selling <span aria-hidden="true">↗</span></a>
+      </section>
+
+      <SiteFooter />
     </main>
   );
 }

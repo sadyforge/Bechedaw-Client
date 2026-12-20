@@ -1,9 +1,4 @@
 {
-  "/account-restricted/page": "app/account-restricted/page.js",
-  "/page": "app/page.js",
-  "/dashboard/admin/page": "app/dashboard/admin/page.js",
-  "/dashboard/user/page": "app/dashboard/user/page.js",
-  "/browse/page": "app/browse/page.js",
-  "/listings/[id]/page": "app/listings/[id]/page.js",
-  "/dashboard/seller/page": "app/dashboard/seller/page.js"
+  "/assistant/page": "app/assistant/page.js",
+  "/page": "app/page.js"
 }
