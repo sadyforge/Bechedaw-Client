@@ -2,8 +2,14 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import {
+  clearSavedAccountRestriction,
+  readRestrictionResponse,
+  saveAccountRestriction
+} from "../lib/account-restriction";
 
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
 
 export type SessionUser = {
   name?: string;
@@ -19,10 +25,11 @@ type RequiredAccess = "admin" | "seller" | "seller-status" | "buyer";
  * UX-only dashboard guard. The backend remains authoritative for all role and
  * ownership decisions; this only prevents showing the wrong dashboard shell.
  */
-export function useDashboardAccess(): { checking: boolean; user: SessionUser | null } {
+export function useDashboardAccess(): { checking: boolean; accessError: boolean; user: SessionUser | null } {
   const pathname = usePathname();
   const router = useRouter();
   const [checking, setChecking] = useState(true);
+  const [accessError, setAccessError] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
 
   useEffect(() => {
@@ -35,19 +42,62 @@ export function useDashboardAccess(): { checking: boolean; user: SessionUser | n
 
     if (!required) {
       setChecking(false);
+      setAccessError(false);
       return;
     }
+    setChecking(true);
+    setAccessError(false);
 
-    fetch(`${authBaseUrl}/get-session`, { credentials: "include", cache: "no-store" })
-      .then((response) => response.ok ? response.json() as Promise<{ user?: SessionUser | null }> : null)
-      .then((body) => {
+    const verifyDashboardAccess = async () => {
+      try {
+        const sessionResponse = await fetch(`${authBaseUrl}/get-session`, { credentials: "include", cache: "no-store" });
+        const sessionBody = sessionResponse.ok
+          ? await sessionResponse.json() as { user?: SessionUser | null }
+          : null;
         if (!active) return;
-        const sessionUser = body?.user ?? null;
+
+        const sessionUser = sessionBody?.user ?? null;
         setUser(sessionUser);
+        if (!sessionUser) {
+          router.replace("/login");
+          return;
+        }
+
+        try {
+          const accessResponse = await fetch(`${apiBaseUrl}/auth/access`, { credentials: "include", cache: "no-store" });
+          const accessBody: unknown = await accessResponse.json();
+          if (!active) return;
+
+          const restriction = readRestrictionResponse(accessBody);
+          if (accessResponse.status === 403 && restriction) {
+            saveAccountRestriction(restriction);
+            router.replace("/account-restricted");
+            return;
+          }
+          if (accessResponse.status === 401) {
+            router.replace("/login");
+            return;
+          }
+          if (!accessResponse.ok) {
+            setUser(null);
+            setAccessError(true);
+            setChecking(false);
+            return;
+          }
+          clearSavedAccountRestriction();
+        } catch (error) {
+          console.warn("Could not verify account access status", error);
+          if (active) {
+            setUser(null);
+            setAccessError(true);
+            setChecking(false);
+          }
+          return;
+        }
+        if (!active) return;
 
         let redirectTo: string | null = null;
-        if (!sessionUser) redirectTo = "/login";
-        else if (required === "admin" && sessionUser.role !== "admin") redirectTo = "/unauthorized";
+        if (required === "admin" && sessionUser.role !== "admin") redirectTo = "/unauthorized";
         else if (required === "seller" && !(sessionUser.role === "seller" && sessionUser.sellerStatus === "approved")) redirectTo = sessionUser.role === "seller" ? "/dashboard/seller/pending" : "/unauthorized";
         else if (required === "seller-status" && sessionUser.role !== "seller") redirectTo = "/unauthorized";
         else if (required === "seller-status" && sessionUser.sellerStatus === "approved") redirectTo = "/dashboard/seller";
@@ -55,15 +105,16 @@ export function useDashboardAccess(): { checking: boolean; user: SessionUser | n
 
         if (redirectTo) router.replace(redirectTo);
         else setChecking(false);
-      })
-      .catch(() => {
+      } catch {
         if (!active) return;
         setChecking(false);
         router.replace("/login");
-      });
+      }
+    };
+    void verifyDashboardAccess();
 
     return () => { active = false; };
   }, [pathname, router]);
 
-  return { checking, user };
+  return { checking, accessError, user };
 }

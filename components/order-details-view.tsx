@@ -30,6 +30,7 @@ type PaymentRecord = {
   paidAt?: string | null;
   createdAt: string;
 };
+type OwnReview = { orderId: string };
 
 const timelineSteps = ["pending", "confirmed", "shipped", "delivered"] as const;
 
@@ -56,6 +57,7 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
   const [message, setMessage] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [reviewExists, setReviewExists] = useState<boolean | null>(null);
   const [pendingCancel, setPendingCancel] = useState<OrderDetail | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
@@ -65,7 +67,10 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
     try {
       const [orderRes, paymentRes] = await Promise.all([
         apiRequest<OrderDetail>(`/orders/${id}`),
-        apiRequest<PaymentRecord[]>(`/payments/order/${id}`).catch(() => ({ data: [] as PaymentRecord[] }))
+        apiRequest<PaymentRecord[]>(`/payments/order/${id}`).catch(() => ({ data: [] as PaymentRecord[] })),
+        apiRequest<OwnReview[]>("/users/me/reviews")
+          .then((result) => { setReviewExists(result.data.some((review) => String(review.orderId) === id)); return null; })
+          .catch(() => { setReviewExists(null); return null; })
       ]);
       setOrder(orderRes.data);
       setPayments(paymentRes.data ?? []);
@@ -125,11 +130,12 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
     setMessage("");
     const form = new FormData(event.currentTarget);
     try {
-      await apiRequest(`/reviews/orders/${order._id}/review`, {
+      await apiRequest(`/orders/${order._id}/review`, {
         method: "POST",
         body: JSON.stringify({ rating: Number(form.get("rating")), comment: String(form.get("comment") ?? "").trim() })
       });
       setShowReview(false);
+      setReviewExists(true);
       setMessage("Review submitted");
       showToast("Review submitted");
     } catch (reason: unknown) {
@@ -444,9 +450,9 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
                     Mark as delivered
                   </button>
                 )}
-                {order.financialStatus === "paid" && order.fulfillmentStatus === "delivered" && (
+                {order.financialStatus === "paid" && order.fulfillmentStatus === "delivered" && reviewExists === false && (
                   <button className="outlineButton" type="button" onClick={() => setShowReview((open) => !open)}>
-                    Leave a review
+                    Write a review
                   </button>
                 )}
                 {order.financialStatus === "paid" && (
@@ -458,8 +464,8 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
 
               {showReview && (
                 <form className="dashboardForm" style={{ marginTop: 20 }} onSubmit={submitReview}>
-                  <label>Rating<select name="rating" defaultValue="5">{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} star{value > 1 ? "s" : ""}</option>)}</select></label>
-                  <label>Comment<textarea name="comment" rows={3} maxLength={1000} /></label>
+                  <label>Rating<select name="rating" defaultValue="5" required>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} star{value > 1 ? "s" : ""}</option>)}</select></label>
+                  <label>Comment<textarea name="comment" rows={3} minLength={10} maxLength={1000} required placeholder="Share at least 10 characters about your experience" /></label>
                   <button className="button" type="submit" disabled={actionBusy}>Submit review</button>
                 </form>
               )}

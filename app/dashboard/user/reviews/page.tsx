@@ -1,2 +1,5 @@
-import DashboardSubpage from "../../../../components/dashboard-subpage";
-export default function ReviewsPage() { return <DashboardSubpage title="My reviews" eyebrow="Buyer area" role="Buyer" links={[{label:"My Orders",href:"/dashboard/user?section=orders"},{label:"Become a Seller",href:"/dashboard/user?section=become-seller"},{label:"Profile",href:"/dashboard/user?section=profile"}]}><p className="eyebrow">Your feedback</p><h2>Submitted reviews</h2><div className="emptyDashboard"><strong>No reviews yet</strong><p>Only delivered orders can be reviewed, and each order can be reviewed once.</p></div></DashboardSubpage>; }
+import RoleDashboardClient from "../../../../components/role-dashboard-client";
+
+export default function ReviewsPage() {
+  return <RoleDashboardClient role="buyer" initialSection="reviews" />;
+}

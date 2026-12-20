@@ -3,13 +3,15 @@
 import { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useDashboardAccess } from "./use-dashboard-access";
+import DashboardAccessError from "./dashboard-access-error";
 
 type Props = { title: string; eyebrow: string; role: string; children: ReactNode; links?: Array<{ label: string; href: string }>; profileName?: string; profileEmail?: string };
 
 export default function DashboardShell({ title, eyebrow, role, children, links = [], profileName = "Account user", profileEmail = "Signed-in account" }: Props) {
-  const { checking, user: account } = useDashboardAccess();
+  const { checking, accessError, user: account } = useDashboardAccess();
   const pathname = usePathname();
   if (checking) return <main className="stateMessage pageShell">Checking dashboard access...</main>;
+  if (accessError) return <DashboardAccessError />;
   const currentName = account?.name ?? profileName;
   const currentEmail = account?.email ?? profileEmail;
   const currentRole = account?.role === "seller" && account.sellerStatus === "rejected" ? "Seller application rejected" : account?.role === "seller" && account?.sellerStatus !== "approved" ? "Seller application pending" : account?.role ?? role;

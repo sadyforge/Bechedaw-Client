@@ -1,2 +1,5 @@
-import DashboardSubpage from "../../../../components/dashboard-subpage";
-export default function AdminUsersPage() { return <DashboardSubpage title="Manage users" eyebrow="Admin area" role="Administrator" links={[{label:"Overview",href:"/dashboard/admin"},{label:"Sellers",href:"/dashboard/admin/sellers"},{label:"Listings",href:"/dashboard/admin/listings"}]}><p className="eyebrow">User accounts</p><h2>All users</h2><input className="searchBox" placeholder="Search by name or email" /><div className="dashboardTable"><div className="tableRow tableHead"><span>User</span><span>Role / seller status</span><span>Actions</span></div><div className="emptyDashboard compact"><strong>No users loaded</strong><p>Search, view orders, ban, unban, suspend or promote users from this table.</p></div></div></DashboardSubpage>; }
+import AdminDashboardClient from "../../../../components/admin-dashboard-client";
+
+export default function AdminUsersPage() {
+  return <AdminDashboardClient initialSection="users" />;
+}

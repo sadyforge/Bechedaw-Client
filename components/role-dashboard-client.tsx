@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useDashboardAccess } from "./use-dashboard-access";
+import DashboardAccessError from "./dashboard-access-error";
 import BecomeSellerForm from "./become-seller-form";
 import ListingForm from "./listing-form";
 import ProfileSettingsForm from "./profile-settings-form";
@@ -48,12 +49,23 @@ type PaymentRecord = {
   paidAt?: string | null;
   createdAt: string;
 };
-type Review = { _id: string; rating: number; comment?: string | null; status: string; createdAt: string };
+type Review = {
+  _id: string;
+  orderId: string;
+  rating: number;
+  comment: string;
+  status: "visible" | "hidden";
+  createdAt: string;
+  updatedAt: string;
+  listingName?: string;
+  reviewer?: { name?: string };
+};
+type ReviewStats = { averageRating: number; totalReviews: number; ratingCounts: Record<1 | 2 | 3 | 4 | 5, number> };
 
 type Account = { name?: string; email?: string; image?: string | null };
 type Overview = {
   buyer?: { totalOrders: number; totalSpentMinor: number; wishlistCount: number };
-  seller?: { listingStats?: Array<{ _id: string; count: number }>; totalOrdersReceived: number; totalRevenueMinor: number };
+  seller?: { listingStats?: Array<{ _id: string; count: number }>; totalOrdersReceived: number; totalRevenueMinor: number; reviewStats?: ReviewStats };
 };
 
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
@@ -67,6 +79,7 @@ const sellerNavigation: NavigationItem[] = [
   { id: "create", label: "Create Listing", icon: "+" },
   { id: "sales", label: "My Sales", icon: "≡" },
   { id: "purchases", label: "My Purchases", icon: "◇" },
+  { id: "reviews", label: "Customer Reviews", icon: "★" },
   { id: "profile", label: "Profile", icon: "♙" }
 ];
 const buyerNavigation: NavigationItem[] = [
@@ -89,16 +102,17 @@ async function loadData<T>(path: string): Promise<T> {
 }
 
 /** One-route dashboard: every section renders in this shell instead of opening another page. */
-export default function RoleDashboardClient({ role }: { role: Role }) {
-  const { checking } = useDashboardAccess();
+export default function RoleDashboardClient({ role, initialSection = "overview" }: { role: Role; initialSection?: Section }) {
+  const { checking, accessError } = useDashboardAccess();
   const isSeller = role === "seller";
   const navigation = isSeller ? sellerNavigation : buyerNavigation;
-  const [section, setSection] = useState<Section>("overview");
+  const [section, setSection] = useState<Section>(initialSection);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [account, setAccount] = useState<Account>({});
   const [overview, setOverview] = useState<Overview>({});
+  const [sellerReviewStats, setSellerReviewStats] = useState<ReviewStats | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -111,9 +125,15 @@ export default function RoleDashboardClient({ role }: { role: Role }) {
     }
     fetch(`${authBaseUrl}/get-session`, { credentials: "include", cache: "no-store" }).then((response) => response.json()).then((body) => setAccount(body.user ?? {})).catch(() => undefined);
     fetch(`${apiBaseUrl}/dashboard/overview`, { credentials: "include", cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((body) => setOverview(body?.data ?? {})).catch(() => undefined);
+    if (role === "seller") {
+      loadData<{ stats: ReviewStats }>("/sellers/me/reviews")
+        .then((result) => setSellerReviewStats(result.stats))
+        .catch(() => undefined);
+    }
   }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (checking) return <main className="stateMessage pageShell">Checking dashboard access...</main>;
+  if (accessError) return <DashboardAccessError />;
 
   const go = (next: Section, id?: string) => {
     if (next === "edit") setEditingId(id ?? null);
@@ -151,7 +171,7 @@ export default function RoleDashboardClient({ role }: { role: Role }) {
           <div><p className="eyebrow">{isSeller ? "Seller workspace" : "Your account"}</p><h1>{title}</h1></div>
           <span className="adminLiveBadge">{isSeller ? "Approved seller" : "Buyer account"}</span>
         </header>
-        {section === "overview" && <OverviewPanel role={role} overview={overview} onNavigate={go} />}
+        {section === "overview" && <OverviewPanel role={role} overview={overview} sellerReviewStats={sellerReviewStats} onNavigate={go} />}
         {section === "listings" && <ListingsPanel refreshKey={refreshKey} onEdit={(id) => go("edit", id)} onChanged={reload} onCreate={() => go("create")} />}
         {section === "create" && <ListingForm onCancel={() => go("listings")} onSubmitted={() => { reload(); go("listings"); }} />}
         {section === "edit" && editingId && <ListingForm listingId={editingId} onCancel={() => go("listings")} onSubmitted={() => { reload(); go("listings"); }} />}
@@ -159,7 +179,7 @@ export default function RoleDashboardClient({ role }: { role: Role }) {
         {section === "purchases" && <OrdersPanel refreshKey={refreshKey} onChanged={reload} isSeller onViewDetails={(id) => go("order-details", id)} />}
         {section === "orders" && <OrdersPanel refreshKey={refreshKey} onChanged={reload} onViewDetails={(id) => go("order-details", id)} />}
         {section === "order-details" && orderId && <OrderDetailsPanel orderId={orderId} isSeller={isSeller} onBack={() => go(isSeller ? "sales" : "orders")} />}
-        {section === "reviews" && <ReviewsPanel refreshKey={refreshKey} />}
+        {section === "reviews" && (isSeller ? <SellerReviewsPanel refreshKey={refreshKey} /> : <ReviewsPanel refreshKey={refreshKey} />)}
         {section === "become-seller" && <BecomeSellerForm />}
         {section === "profile" && <ProfileSettingsForm seller={isSeller} />}
       </section>
@@ -167,13 +187,15 @@ export default function RoleDashboardClient({ role }: { role: Role }) {
   );
 }
 
-function OverviewPanel({ role, overview, onNavigate }: { role: Role; overview: Overview; onNavigate: (section: Section) => void }) {
+function OverviewPanel({ role, overview, sellerReviewStats, onNavigate }: { role: Role; overview: Overview; sellerReviewStats: ReviewStats | null; onNavigate: (section: Section) => void }) {
   const isSeller = role === "seller";
   const stats = isSeller
     ? [
         { label: "Total listings", value: overview.seller?.listingStats?.reduce((sum, item) => sum + item.count, 0) ?? 0 },
         { label: "Orders received", value: overview.seller?.totalOrdersReceived ?? 0 },
-        { label: "Total revenue", value: formatMoney(overview.seller?.totalRevenueMinor ?? 0) }
+        { label: "Total revenue", value: formatMoney(overview.seller?.totalRevenueMinor ?? 0) },
+        { label: "Review average", value: sellerReviewStats?.averageRating.toFixed(1) ?? "—" },
+        { label: "Visible reviews", value: sellerReviewStats?.totalReviews ?? "—" }
       ]
     : [
         { label: "Total orders", value: overview.buyer?.totalOrders ?? 0 },
@@ -202,6 +224,9 @@ function OverviewPanel({ role, overview, onNavigate }: { role: Role; overview: O
           <button type="button" onClick={() => onNavigate("become-seller")}><strong>Become a seller</strong><span>Apply to sell on Bechedaw</span></button>
         </>}
       </div>
+      {isSeller && <div className="sellerReviewBreakdown" aria-label="Visible customer review counts by rating">
+        {[5, 4, 3, 2, 1].map((rating) => <span key={rating}>{rating}★ <strong>{sellerReviewStats?.ratingCounts[rating as 1 | 2 | 3 | 4 | 5] ?? "—"}</strong></span>)}
+      </div>}
     </>
   );
 }
@@ -371,6 +396,13 @@ function OrdersPanel({ refreshKey, onChanged, isSeller = false, onViewDetails }:
   const { items, error, loading, setItems } = usePanelData<Order>("/orders", refreshKey);
   const [message, setMessage] = useState("");
   const [reviewOrderId, setReviewOrderId] = useState<string | null>(null);
+  const [reviewedOrderIds, setReviewedOrderIds] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    loadData<Review[]>("/users/me/reviews")
+      .then((reviews) => setReviewedOrderIds(reviews.map((review) => String(review.orderId))))
+      .catch(() => setReviewedOrderIds(null));
+  }, [refreshKey]);
 
   async function deliver(id: string) {
     try {
@@ -397,11 +429,12 @@ function OrdersPanel({ refreshKey, onChanged, isSeller = false, onViewDetails }:
           <div className="sellerApprovalActions">
             <button className="outlineButton" type="button" onClick={() => onViewDetails?.(item._id)}>View details</button>
             {item.financialStatus === "paid" && item.fulfillmentStatus === "shipped" && <button className="button" type="button" onClick={() => deliver(item._id)}>Mark delivered</button>}
-            {item.financialStatus === "paid" && item.fulfillmentStatus === "delivered" && <button className="outlineButton" type="button" onClick={() => setReviewOrderId(item._id)}>Write review</button>}
+            {reviewedOrderIds !== null && !reviewedOrderIds.includes(item._id) && item.financialStatus === "paid" && item.fulfillmentStatus === "delivered" && <button className="outlineButton" type="button" onClick={() => setReviewOrderId(item._id)}>Write review</button>}
           </div>
-          {reviewOrderId === item._id && <ReviewForm orderId={item._id} onDone={(text) => { setReviewOrderId(null); setMessage(text); }} />}
+          {reviewOrderId === item._id && <ReviewForm orderId={item._id} onDone={(text) => { setReviewOrderId(null); setReviewedOrderIds((current) => [...(current ?? []), item._id]); setMessage(text); onChanged(); }} />}
         </article>
       ))}</div>}
+      {reviewedOrderIds === null && !loading && <p className="errorMessage">Could not verify existing reviews. Refresh to try again before writing a review.</p>}
       {message && <p className="successMessage">{message}</p>}
     </section>
   );
@@ -413,11 +446,12 @@ function ReviewForm({ orderId, onDone }: { orderId: string; onDone: (message: st
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     try {
-      const response = await fetch(`${apiBaseUrl}/reviews/orders/${orderId}/review`, {
+      const comment = String(form.get("comment") ?? "").trim();
+      const response = await fetch(`${apiBaseUrl}/orders/${orderId}/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ rating: Number(form.get("rating")), comment: String(form.get("comment") ?? "") })
+        body: JSON.stringify({ rating: Number(form.get("rating")), comment })
       });
       const body = await response.json() as { message?: string };
       if (!response.ok) throw new Error(body.message || "Could not submit review");
@@ -426,24 +460,98 @@ function ReviewForm({ orderId, onDone }: { orderId: string; onDone: (message: st
       setError(reviewError instanceof Error ? reviewError.message : "Could not submit review");
     }
   }
-  return <form className="dashboardForm" onSubmit={submit}><label>Rating<select name="rating" defaultValue="5">{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} star{value > 1 ? "s" : ""}</option>)}</select></label><label>Comment<textarea name="comment" rows={3} maxLength={1000} /></label>{error && <p className="errorMessage">{error}</p>}<button className="button" type="submit">Submit review</button></form>;
+  return <form className="dashboardForm" onSubmit={submit}><label>Rating<select name="rating" defaultValue="5" required>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} star{value > 1 ? "s" : ""}</option>)}</select></label><label>Comment<textarea name="comment" rows={3} minLength={10} maxLength={1000} required placeholder="Share at least 10 characters about your experience" /></label>{error && <p className="errorMessage">{error}</p>}<button className="button" type="submit">Submit review</button></form>;
 }
 
 function ReviewsPanel({ refreshKey }: { refreshKey: number }) {
-  const { items, error, loading } = usePanelData<Review>("/reviews/users/me", refreshKey);
+  const { items, error, loading } = usePanelData<Review>("/users/me/reviews", refreshKey);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [message, setMessage] = useState("");
+  useEffect(() => { setReviews(items); }, [items]);
+
+  async function saveReview(event: FormEvent<HTMLFormElement>, review: Review) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const input = { rating: Number(form.get("rating")), comment: String(form.get("comment") ?? "").trim() };
+    try {
+      const response = await fetch(`${apiBaseUrl}/reviews/${review._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(input)
+      });
+      const body = await response.json() as { data?: Review; message?: string };
+      if (!response.ok) throw new Error(body.message || "Could not update review");
+      setReviews((current) => current.map((item) => item._id === review._id ? body.data ?? { ...item, ...input, updatedAt: new Date().toISOString() } : item));
+      setEditing(null);
+      setMessage("Review updated");
+      showToast("Review updated");
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : "Could not update review");
+    }
+  }
+
   return (
     <section className="adminManagement">
       <div className="adminPanelHeading"><div><p className="eyebrow">Buyer capability</p><h2>My reviews</h2><p>Feedback you published for delivered orders.</p></div></div>
       {loading && <div className="adminEmpty"><strong>Loading reviews...</strong></div>}
       {error && <p className="errorMessage">{error}</p>}
       {!loading && !error && items.length === 0 && <EmptyState title="No reviews yet" description="Review a delivered order from My Orders to see it here." />}
-      {items.length > 0 && <div className="sellerApprovalList">{items.map((item) => (
+      {reviews.length > 0 && <div className="sellerApprovalList">{reviews.map((item) => (
         <article className="sellerApprovalCard" key={item._id}>
-          <div><strong>{item.rating} / 5 stars</strong><small>Status: {item.status}</small><p>{item.comment || "No comment"}</p></div>
+          <div className="reviewCardContent">
+            <strong>{item.listingName ?? "Purchased listing"}</strong>
+            <small>{item.rating} / 5 stars · {new Date(item.createdAt).toLocaleDateString()} · {item.status}</small>
+            {editing === item._id ? <form className="dashboardForm" onSubmit={(event) => void saveReview(event, item)}>
+              <label>Rating<select name="rating" defaultValue={String(item.rating)}>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} star{value > 1 ? "s" : ""}</option>)}</select></label>
+              <label>Comment<textarea name="comment" rows={3} minLength={10} maxLength={1000} defaultValue={item.comment} required /></label>
+              <div className="sellerApprovalActions"><button className="button" type="submit">Save changes</button><button className="outlineButton" type="button" onClick={() => setEditing(null)}>Cancel</button></div>
+            </form> : <><p>{item.comment}</p><button className="outlineButton" type="button" onClick={() => setEditing(item._id)}>Edit review</button></>}
+          </div>
         </article>
       ))}</div>}
+      {message && <p className={message === "Review updated" ? "successMessage" : "errorMessage"}>{message}</p>}
     </section>
   );
+}
+
+function SellerReviewsPanel({ refreshKey }: { refreshKey: number }) {
+  const [result, setResult] = useState<{ items: Review[]; stats: ReviewStats } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [listingFilter, setListingFilter] = useState("");
+  const [ratingFilter, setRatingFilter] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    loadData<{ items: Review[]; stats: ReviewStats }>("/sellers/me/reviews")
+      .then((data) => { if (active) setResult(data); })
+      .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load customer reviews"); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [refreshKey]);
+
+  const items = (result?.items ?? []).filter((item) =>
+    (!listingFilter || item.listingName === listingFilter) && (!ratingFilter || item.rating === Number(ratingFilter))
+  );
+  const listingNames = [...new Set((result?.items ?? []).map((item) => item.listingName ?? "Listing"))];
+
+  return <section className="adminManagement">
+    <div className="adminPanelHeading"><div><p className="eyebrow">Seller area</p><h2>Customer reviews</h2><p>Visible feedback from buyers about your listings.</p></div><span className="adminLiveBadge">{result?.stats.averageRating.toFixed(1) ?? "0.0"} average · {result?.stats.totalReviews ?? 0} visible</span></div>
+    <div className="sellerReviewBreakdown">{[5, 4, 3, 2, 1].map((rating) => <span key={rating}>{rating}★ <strong>{result?.stats.ratingCounts[rating as 1 | 2 | 3 | 4 | 5] ?? 0}</strong></span>)}</div>
+    <div className="adminToolbar">
+      <select aria-label="Filter by listing" value={listingFilter} onChange={(event) => setListingFilter(event.target.value)}><option value="">All listings</option>{listingNames.map((name) => <option key={name}>{name}</option>)}</select>
+      <select aria-label="Filter by rating" value={ratingFilter} onChange={(event) => setRatingFilter(event.target.value)}><option value="">All ratings</option>{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} stars</option>)}</select>
+    </div>
+    {loading && <div className="adminEmpty"><strong>Loading customer reviews...</strong></div>}
+    {error && <p className="errorMessage">{error}</p>}
+    {!loading && !error && items.length === 0 && <EmptyState title="No reviews found" description="Visible customer reviews will appear here." />}
+    {items.length > 0 && <div className="sellerApprovalList">{items.map((item) => <article className="sellerApprovalCard" key={item._id}>
+      <div><strong>{item.listingName ?? "Listing"}</strong><small>{item.reviewer?.name ?? "Buyer"} · {item.rating} / 5 stars · {new Date(item.createdAt).toLocaleDateString()}</small><p>{item.comment}</p></div>
+    </article>)}</div>}
+  </section>;
 }
 
 function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isSeller: boolean; onBack: () => void }) {
@@ -454,6 +562,7 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
   const [message, setMessage] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [reviewExists, setReviewExists] = useState<boolean | null>(null);
   const [pendingCancel, setPendingCancel] = useState<OrderDetail | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
@@ -463,7 +572,10 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
     try {
       const [orderRes, paymentRes] = await Promise.all([
         loadData<OrderDetail>(`/orders/${orderId}`),
-        loadData<PaymentRecord[]>(`/payments/order/${orderId}`).catch(() => [])
+        loadData<PaymentRecord[]>(`/payments/order/${orderId}`).catch(() => []),
+        loadData<Review[]>("/users/me/reviews")
+          .then((reviews) => { setReviewExists(reviews.some((review) => String(review.orderId) === orderId)); return null; })
+          .catch(() => { setReviewExists(null); return null; })
       ]);
       setOrder(orderRes);
       setPayments(paymentRes ?? []);
@@ -529,7 +641,7 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
     setMessage("");
     const form = new FormData(event.currentTarget);
     try {
-      const response = await fetch(`${apiBaseUrl}/reviews/orders/${order._id}/review`, {
+      const response = await fetch(`${apiBaseUrl}/orders/${order._id}/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -538,6 +650,7 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
       const body = await response.json() as { message?: string };
       if (!response.ok) throw new Error(body.message || "Could not submit review");
       setShowReview(false);
+      setReviewExists(true);
       setMessage("Review submitted");
       showToast("Review submitted");
     } catch (reason: unknown) {
@@ -821,9 +934,9 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
                     Mark as delivered
                   </button>
                 )}
-                {order.financialStatus === "paid" && order.fulfillmentStatus === "delivered" && (
+                {order.financialStatus === "paid" && order.fulfillmentStatus === "delivered" && reviewExists === false && (
                   <button className="outlineButton" type="button" onClick={() => setShowReview((open) => !open)}>
-                    Leave a review
+                    Write a review
                   </button>
                 )}
                 {order.financialStatus === "paid" && (
@@ -835,8 +948,8 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
 
               {showReview && (
                 <form className="dashboardForm" style={{ marginTop: 20 }} onSubmit={submitReview}>
-                  <label>Rating<select name="rating" defaultValue="5">{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} star{value > 1 ? "s" : ""}</option>)}</select></label>
-                  <label>Comment<textarea name="comment" rows={3} maxLength={1000} /></label>
+                  <label>Rating<select name="rating" defaultValue="5" required>{[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} star{value > 1 ? "s" : ""}</option>)}</select></label>
+                  <label>Comment<textarea name="comment" rows={3} minLength={10} maxLength={1000} required placeholder="Share at least 10 characters about your experience" /></label>
                   <button className="button" type="submit" disabled={actionBusy}>Submit review</button>
                 </form>
               )}
