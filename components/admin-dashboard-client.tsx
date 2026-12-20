@@ -357,7 +357,7 @@ function AdminUsersPanel() {
         setOrders([]);
         setAction(null);
         setRefreshKey((value) => value + 1);
-        showToast("User is now a pending seller and must be approved before using seller features");
+        showToast("User promoted and approved as seller");
       } else {
         await apiRequest(`/admin/users/${encodeURIComponent(action.user._id)}/${action.action}`, {
           method: "PATCH",
@@ -380,7 +380,7 @@ function AdminUsersPanel() {
 
   return <section className="adminManagement adminUsersManagement">
     <div className="adminPanelHeading">
-      <div><p className="eyebrow">Administration</p><h2>Manage users</h2><p>Search buyer accounts, review account details and manage access or seller review.</p></div>
+      <div><p className="eyebrow">Administration</p><h2>Manage users</h2><p>Search buyer accounts, review account details and manage access or seller approvals.</p></div>
     </div>
     <div className="adminToolbar adminUsersToolbar">
       <input aria-label="Search users by name or email" placeholder="Search users by name or email" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
@@ -412,7 +412,7 @@ function AdminUsersPanel() {
             {user.role === "user" && (user.accountStatus === "banned"
               ? <button className="adminUserActionButton adminUserActionUnban" type="button" onClick={() => openAction(user, "unban")}>Unban</button>
               : <button className="adminUserActionButton adminUserActionBan" type="button" onClick={() => openAction(user, "ban")}>Ban</button>)}
-            {user.role === "user" && user.accountStatus === "active" && user.sellerStatus !== "pending" && user.sellerStatus !== "approved" && <button className="adminUserActionButton adminUserActionPromote" type="button" onClick={() => openAction(user, "promote")}>Promote to seller</button>}
+            {user.role === "user" && user.accountStatus === "active" && user.sellerStatus !== "approved" && <button className="adminUserActionButton adminUserActionPromote" type="button" onClick={() => openAction(user, "promote")}>Promote to seller</button>}
           </td>
         </tr>)}</tbody>
       </table>
@@ -442,8 +442,8 @@ function AdminUsersPanel() {
           {details.bannedAt && <div><dt>Banned at</dt><dd>{timestampLabel(details.bannedAt)}</dd></div>}
           {details.address !== undefined && details.address !== null && <div className="adminUserAddress"><dt>Address</dt><dd>{typeof details.address === "string" ? details.address : JSON.stringify(details.address)}</dd></div>}
         </dl>
-        {details.role === "user" && <button className="outlineButton adminUserOrdersButton" type="button" onClick={() => { setOrdersVisible((value) => !value); setOrdersPage(1); }}>{ordersVisible ? "Hide orders" : "View orders"}</button>}
-        {ordersVisible && details.role === "user" && <div className="adminUserOrders">
+        {(details.role === "user" || details.role === "seller") && <button className="outlineButton adminUserOrdersButton" type="button" onClick={() => { setOrdersVisible((value) => !value); setOrdersPage(1); }}>{ordersVisible ? "Hide orders" : "View orders"}</button>}
+        {ordersVisible && (details.role === "user" || details.role === "seller") && <div className="adminUserOrders">
           <h4>Order history</h4>
           {ordersLoading && <p>Loading orders...</p>}
           {ordersError && <p className="errorMessage" role="alert">{ordersError}</p>}
@@ -468,13 +468,13 @@ function AdminUsersPanel() {
     </section>}
     <ConfirmDialog
       open={Boolean(action)}
-      title={action?.action === "promote" ? "Promote this user to seller?" : action?.action === "ban" ? "Ban this user?" : "Unban this user?"}
+      title={action?.action === "promote" ? "Approve this user as a seller?" : action?.action === "ban" ? "Ban this user?" : "Unban this user?"}
       description={action?.action === "promote"
-        ? "This account will become a Pending Seller and must be approved by an Admin in Manage Sellers before it can access seller features."
+        ? "This immediately approves the account as a seller and grants access to seller features. The approval is recorded on the seller application."
         : action?.action === "ban"
           ? "This blocks the user from protected APIs. You can unban the account later."
           : "This restores the user's access to protected APIs."}
-      confirmLabel={action?.action === "promote" ? "Promote to seller" : action?.action === "ban" ? "Ban user" : "Unban user"}
+      confirmLabel={action?.action === "promote" ? "Approve seller" : action?.action === "ban" ? "Ban user" : "Unban user"}
       destructive={action?.action === "ban"}
       loading={actionLoading}
       confirmDisabled={(action?.action === "ban" && !banReason.trim()) || (action?.action === "promote" && (businessName.trim().length < 2 || businessDescription.trim().length < 10))}
@@ -485,7 +485,7 @@ function AdminUsersPanel() {
       {action?.action === "promote" && <>
         <label className="adminUserDialogField">Business name<input maxLength={120} value={businessName} onChange={(event) => setBusinessName(event.target.value)} /></label>
         <label className="adminUserDialogField">Business description<textarea minLength={10} maxLength={1000} value={businessDescription} onChange={(event) => setBusinessDescription(event.target.value)} /></label>
-        <p className="adminUserFormHint">The application will be reviewed separately in Manage Sellers.</p>
+        <p className="adminUserFormHint">Seller business details are recorded with this immediate approval.</p>
       </>}
       {actionError && <p className="errorMessage" role="alert">{actionError}</p>}
     </ConfirmDialog>
