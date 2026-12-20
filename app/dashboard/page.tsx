@@ -15,7 +15,7 @@ export default function DashboardRedirectPage() {
         if (!user) return router.replace("/login");
         if (user.role === "admin") return router.replace("/dashboard/admin");
         if (user.role === "seller" && user.sellerStatus === "approved") return router.replace("/dashboard/seller");
-        if (user.role === "seller") return router.replace("/dashboard/seller/pending");
+        if (user.sellerStatus === "pending") return router.replace("/dashboard/seller/pending");
         router.replace("/dashboard/user");
       })
       .catch(() => router.replace("/login"));

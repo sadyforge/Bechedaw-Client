@@ -14,7 +14,7 @@ export default function DashboardShell({ title, eyebrow, role, children, links =
   if (accessError) return <DashboardAccessError />;
   const currentName = account?.name ?? profileName;
   const currentEmail = account?.email ?? profileEmail;
-  const currentRole = account?.role === "seller" && account.sellerStatus === "rejected" ? "Seller application rejected" : account?.role === "seller" && account?.sellerStatus !== "approved" ? "Seller application pending" : account?.role ?? role;
+  const currentRole = account?.sellerStatus === "pending" ? "Seller application pending" : account?.role === "seller" && account.sellerStatus === "rejected" ? "Seller application rejected" : account?.role ?? role;
   const overviewHref = pathname.startsWith("/dashboard/admin") ? "/dashboard/admin"
     : pathname.startsWith("/dashboard/seller/pending") ? "/dashboard/seller/pending"
     : pathname.startsWith("/dashboard/seller") ? "/dashboard/seller"

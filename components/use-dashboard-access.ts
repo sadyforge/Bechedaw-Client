@@ -97,10 +97,14 @@ export function useDashboardAccess(): { checking: boolean; accessError: boolean;
         if (!active) return;
 
         let redirectTo: string | null = null;
+        const approvedSeller = sessionUser.role === "seller" && sessionUser.sellerStatus === "approved";
         if (required === "admin" && sessionUser.role !== "admin") redirectTo = "/unauthorized";
-        else if (required === "seller" && !(sessionUser.role === "seller" && sessionUser.sellerStatus === "approved")) redirectTo = sessionUser.role === "seller" ? "/dashboard/seller/pending" : "/unauthorized";
-        else if (required === "seller-status" && sessionUser.role !== "seller") redirectTo = "/unauthorized";
-        else if (required === "seller-status" && sessionUser.sellerStatus === "approved") redirectTo = "/dashboard/seller";
+        else if (required === "seller" && !approvedSeller) redirectTo = sessionUser.role === "admin" ? "/unauthorized" : "/dashboard/user";
+        else if (required === "seller-status") {
+          if (sessionUser.role === "admin") redirectTo = "/unauthorized";
+          else if (approvedSeller) redirectTo = "/dashboard/seller";
+          else if (sessionUser.sellerStatus !== "pending") redirectTo = "/dashboard/user";
+        }
         else if (required === "buyer" && sessionUser.role === "admin") redirectTo = "/unauthorized";
 
         if (redirectTo) router.replace(redirectTo);

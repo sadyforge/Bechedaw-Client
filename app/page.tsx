@@ -70,10 +70,23 @@ export default function HomePage() {
           Bechedaw connects communities through verified sellers, honest listings, and secure checkout.
         </p>
         <form className="heroSearch" action="/browse" method="get" role="search">
-          <label htmlFor="homepage-search">Find something you love</label>
-          <div>
-            <input id="homepage-search" type="search" name="search" placeholder="Search listings..." />
-            <button className="button" type="submit">Search</button>
+          <label className="heroSearchLabel" htmlFor="homepage-search">Find something you love</label>
+          <div className="heroSearchField">
+            <span className="heroSearchIcon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.2-3.2" />
+              </svg>
+            </span>
+            <input id="homepage-search" type="search" name="search" placeholder="Search phones, furniture, books..." autoComplete="off" />
+            <button className="button heroSearchButton" type="submit">Search <span aria-hidden="true">→</span></button>
+          </div>
+          <div className="heroSearchSuggestions" aria-label="Popular searches">
+            <span>Popular</span>
+            <a href="/browse?search=phone">Phones</a>
+            <a href="/browse?search=furniture">Furniture</a>
+            <a href="/browse?search=books">Books</a>
+            <a href="/browse?search=bicycle">Bicycles</a>
           </div>
         </form>
         <div className="heroActions">
