@@ -106,7 +106,7 @@ export default function AdminOrdersPanel() {
 
     setLoading(true);
     setError("");
-    apiRequest<OrdersPage>(`/admin/orders?${params.toString()}`, { signal: controller.signal })
+    apiRequest<OrdersPage>(`/admin/orders?${params.toString()}`, { auth: "required", signal: controller.signal })
       .then((response) => setResult(response.data))
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not load orders");
@@ -127,7 +127,7 @@ export default function AdminOrdersPanel() {
     setDetailsError("");
     setDetailsLoading(true);
     try {
-      const response = await apiRequest<OrderDetails>(`/admin/orders/${encodeURIComponent(orderId)}`);
+      const response = await apiRequest<OrderDetails>(`/admin/orders/${encodeURIComponent(orderId)}`, { auth: "required" });
       setDetails(response.data);
     } catch (reason: unknown) {
       setDetailsError(reason instanceof Error ? reason.message : "Could not load order details");
@@ -141,6 +141,7 @@ export default function AdminOrdersPanel() {
     setCancelling(true);
     try {
       await apiRequest<AdminOrder>(`/admin/orders/${encodeURIComponent(pendingCancel._id)}/cancel`, {
+        auth: "required",
         method: "PATCH",
         body: JSON.stringify({ reason: cancelReason.trim() })
       });

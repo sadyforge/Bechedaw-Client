@@ -7,9 +7,9 @@ import {
   readRestrictionResponse,
   saveAccountRestriction
 } from "../lib/account-restriction";
+import { apiFetch } from "../lib/api/client";
 
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
 
 export type SessionUser = {
   name?: string;
@@ -64,7 +64,7 @@ export function useDashboardAccess(): { checking: boolean; accessError: boolean;
         }
 
         try {
-          const accessResponse = await fetch(`${apiBaseUrl}/auth/access`, { credentials: "include", cache: "no-store" });
+          const accessResponse = await apiFetch("/auth/access", { auth: "required" });
           const accessBody: unknown = await accessResponse.json();
           if (!active) return;
 
@@ -99,7 +99,7 @@ export function useDashboardAccess(): { checking: boolean; accessError: boolean;
         let redirectTo: string | null = null;
         const approvedSeller = sessionUser.role === "seller" && sessionUser.sellerStatus === "approved";
         if (required === "admin" && sessionUser.role !== "admin") redirectTo = "/unauthorized";
-        else if (required === "seller" && !approvedSeller) redirectTo = sessionUser.role === "admin" ? "/unauthorized" : "/dashboard/user";
+        else if (required === "seller" && !approvedSeller) redirectTo = "/unauthorized";
         else if (required === "seller-status") {
           if (sessionUser.role === "admin") redirectTo = "/unauthorized";
           else if (approvedSeller) redirectTo = "/dashboard/seller";

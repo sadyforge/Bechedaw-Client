@@ -66,9 +66,9 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
     setError("");
     try {
       const [orderRes, paymentRes] = await Promise.all([
-        apiRequest<OrderDetail>(`/orders/${id}`),
-        apiRequest<PaymentRecord[]>(`/payments/order/${id}`).catch(() => ({ data: [] as PaymentRecord[] })),
-        apiRequest<OwnReview[]>("/users/me/reviews")
+        apiRequest<OrderDetail>(`/orders/${id}`, { auth: "required" }),
+        apiRequest<PaymentRecord[]>(`/payments/order/${id}`, { auth: "required" }).catch(() => ({ data: [] as PaymentRecord[] })),
+        apiRequest<OwnReview[]>("/users/me/reviews", { auth: "required" })
           .then((result) => { setReviewExists(result.data.some((review) => String(review.orderId) === id)); return null; })
           .catch(() => { setReviewExists(null); return null; })
       ]);
@@ -92,6 +92,7 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
     try {
       const key = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? `retry-${crypto.randomUUID()}` : `retry-${Date.now()}`;
       const session = await apiRequest<{ checkoutUrl: string | null }>("/payments/checkout-session", {
+        auth: "required",
         method: "POST",
         body: JSON.stringify({ orderId: order._id, idempotencyKey: key })
       });
@@ -110,7 +111,7 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
     setActionBusy(true);
     setMessage("");
     try {
-      const result = await apiRequest<OrderDetail>(`/orders/${order._id}/deliver`, { method: "PATCH" });
+      const result = await apiRequest<OrderDetail>(`/orders/${order._id}/deliver`, { auth: "required", method: "PATCH" });
       setOrder(result.data);
       setMessage("Order marked delivered");
       showToast("Order marked delivered");
@@ -131,6 +132,7 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
     const form = new FormData(event.currentTarget);
     try {
       await apiRequest(`/orders/${order._id}/review`, {
+        auth: "required",
         method: "POST",
         body: JSON.stringify({ rating: Number(form.get("rating")), comment: String(form.get("comment") ?? "").trim() })
       });
@@ -153,6 +155,7 @@ export default function OrderDetailsView({ id, workspace }: { id: string; worksp
     setMessage("");
     try {
       const result = await apiRequest<OrderDetail>(`/orders/${pendingCancel._id}/cancel`, {
+        auth: "required",
         method: "PATCH",
         body: JSON.stringify({ reason })
       });

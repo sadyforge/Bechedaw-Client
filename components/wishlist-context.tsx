@@ -32,7 +32,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setSignedIn(true);
-      const result = await apiRequest<Array<{ _id: string }>>("/users/me/wishlist?page=1&limit=200");
+      const result = await apiRequest<Array<{ _id: string }>>("/users/me/wishlist?page=1&limit=200", { auth: "required" });
       setIds(result.data.map((item) => item._id));
     } catch {
       setSignedIn(false);
@@ -56,10 +56,10 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     try {
       const path = `/users/me/wishlist/${encodeURIComponent(listingId)}`;
       if (saved) {
-        await apiRequest(path, { method: "DELETE" });
+        await apiRequest(path, { auth: "required", method: "DELETE" });
         showToast("Removed from wishlist");
       } else {
-        await apiRequest(path, { method: "POST" });
+        await apiRequest(path, { auth: "required", method: "POST" });
         showToast("Saved to wishlist");
       }
     } catch (error) {

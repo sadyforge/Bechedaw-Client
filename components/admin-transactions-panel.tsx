@@ -76,7 +76,7 @@ export default function AdminTransactionsPanel() {
 
     setLoading(true);
     setError("");
-    apiRequest<TransactionPage>(`/admin/transactions?${params.toString()}`, { signal: controller.signal })
+    apiRequest<TransactionPage>(`/admin/transactions?${params.toString()}`, { auth: "required", signal: controller.signal })
       .then((response) => setResult(response.data))
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not load transactions");

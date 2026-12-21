@@ -8,6 +8,8 @@ import ListingForm from "./listing-form";
 import ProfileSettingsForm from "./profile-settings-form";
 import ConfirmDialog from "./confirm-dialog";
 import { showToast } from "./toast";
+import { apiFetch, apiRequest } from "../lib/api/client";
+import { CountDistribution, lastTwelveMonths, MonthlyRevenueChart } from "./analytics-charts";
 
 type Role = "buyer" | "seller";
 type Section = "overview" | "listings" | "create" | "edit" | "sales" | "purchases" | "orders" | "order-details" | "reviews" | "become-seller" | "profile";
@@ -25,6 +27,7 @@ type Order = {
   createdAt: string;
   listingSnapshot?: { title?: string };
   sellerSnapshot?: { name?: string; businessName?: string };
+  buyerSnapshot?: { name?: string };
 };
 type OrderDetail = {
   _id: string;
@@ -39,6 +42,7 @@ type OrderDetail = {
   shippingAddress?: { fullName?: string; line1?: string; line2?: string; city?: string; division?: string; postalCode?: string; country?: string };
   listingSnapshot?: { title?: string; condition?: string; location?: string; images?: string[] };
   sellerSnapshot?: { name?: string; businessName?: string | null };
+  buyerSnapshot?: { name?: string };
   cancellation?: { reason: string; note?: string; actorId: string; cancelledAt: string } | null;
 };
 type PaymentRecord = {
@@ -60,6 +64,10 @@ type Review = {
   listingName?: string;
   reviewer?: { name?: string };
 };
+type SellerSalesAnalytics = {
+  monthlyRevenue: Array<{ _id: string; amountMinor: number; orders: number }>;
+  orderStats: Array<{ _id: string; count: number }>;
+};
 type ReviewStats = { averageRating: number; totalReviews: number; ratingCounts: Record<1 | 2 | 3 | 4 | 5, number> };
 
 type Account = { name?: string; email?: string; image?: string | null };
@@ -69,7 +77,6 @@ type Overview = {
 };
 
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
 
 const timelineSteps = ["pending", "confirmed", "shipped", "delivered"] as const;
 
@@ -94,8 +101,8 @@ function formatMoney(minor: number) {
   return `৳${(minor / 100).toLocaleString()}`;
 }
 
-async function loadData<T>(path: string): Promise<T> {
-  const response = await fetch(`${apiBaseUrl}${path}`, { credentials: "include", cache: "no-store" });
+async function loadData<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await apiFetch(path, { auth: "required", signal });
   const body = await response.json() as { data?: T; message?: string };
   if (!response.ok) throw new Error(body.message || "Could not load data");
   return body.data as T;
@@ -112,9 +119,13 @@ export default function RoleDashboardClient({ role, initialSection = "overview" 
   const [refreshKey, setRefreshKey] = useState(0);
   const [account, setAccount] = useState<Account>({});
   const [overview, setOverview] = useState<Overview>({});
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [overviewError, setOverviewError] = useState("");
   const [sellerReviewStats, setSellerReviewStats] = useState<ReviewStats | null>(null);
 
   useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
     const params = new URLSearchParams(window.location.search);
     const requested = params.get("section") as Section | null;
     const requestedId = params.get("id");
@@ -123,13 +134,19 @@ export default function RoleDashboardClient({ role, initialSection = "overview" 
       if (requested === "edit" && requestedId) setEditingId(requestedId);
       if (requested === "order-details" && requestedId) setOrderId(requestedId);
     }
-    fetch(`${authBaseUrl}/get-session`, { credentials: "include", cache: "no-store" }).then((response) => response.json()).then((body) => setAccount(body.user ?? {})).catch(() => undefined);
-    fetch(`${apiBaseUrl}/dashboard/overview`, { credentials: "include", cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((body) => setOverview(body?.data ?? {})).catch(() => undefined);
+    fetch(`${authBaseUrl}/get-session`, { credentials: "include", cache: "no-store" }).then((response) => response.json()).then((body) => { if (active) setAccount(body.user ?? {}); }).catch(() => undefined);
+    setOverviewLoading(true);
+    setOverviewError("");
+    apiRequest<Overview>("/dashboard/overview", { auth: "required", signal: controller.signal })
+      .then((result) => { if (active) setOverview(result.data); })
+      .catch((reason: unknown) => { if (active && !(reason instanceof DOMException && reason.name === "AbortError")) setOverviewError(reason instanceof Error ? reason.message : "Could not load account analytics"); })
+      .finally(() => { if (active) setOverviewLoading(false); });
     if (role === "seller") {
-      loadData<{ stats: ReviewStats }>("/sellers/me/reviews")
-        .then((result) => setSellerReviewStats(result.stats))
+      loadData<{ stats: ReviewStats }>("/sellers/me/reviews", controller.signal)
+        .then((result) => { if (active) setSellerReviewStats(result.stats); })
         .catch(() => undefined);
     }
+    return () => { active = false; controller.abort(); };
   }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (checking) return <main className="stateMessage pageShell">Checking dashboard access...</main>;
@@ -171,7 +188,7 @@ export default function RoleDashboardClient({ role, initialSection = "overview" 
           <div><p className="eyebrow">{isSeller ? "Seller workspace" : "Your account"}</p><h1>{title}</h1></div>
           <span className="adminLiveBadge">{isSeller ? "Approved seller" : "Buyer account"}</span>
         </header>
-        {section === "overview" && <OverviewPanel role={role} overview={overview} sellerReviewStats={sellerReviewStats} onNavigate={go} />}
+        {section === "overview" && <OverviewPanel role={role} overview={overview} overviewLoading={overviewLoading} overviewError={overviewError} sellerReviewStats={sellerReviewStats} onNavigate={go} />}
         {section === "listings" && <ListingsPanel refreshKey={refreshKey} onEdit={(id) => go("edit", id)} onChanged={reload} onCreate={() => go("create")} />}
         {section === "create" && <ListingForm onCancel={() => go("listings")} onSubmitted={() => { reload(); go("listings"); }} />}
         {section === "edit" && editingId && <ListingForm listingId={editingId} onCancel={() => go("listings")} onSubmitted={() => { reload(); go("listings"); }} />}
@@ -187,7 +204,7 @@ export default function RoleDashboardClient({ role, initialSection = "overview" 
   );
 }
 
-function OverviewPanel({ role, overview, sellerReviewStats, onNavigate }: { role: Role; overview: Overview; sellerReviewStats: ReviewStats | null; onNavigate: (section: Section) => void }) {
+function OverviewPanel({ role, overview, overviewLoading, overviewError, sellerReviewStats, onNavigate }: { role: Role; overview: Overview; overviewLoading: boolean; overviewError: string; sellerReviewStats: ReviewStats | null; onNavigate: (section: Section) => void }) {
   const isSeller = role === "seller";
   const stats = isSeller
     ? [
@@ -227,7 +244,86 @@ function OverviewPanel({ role, overview, sellerReviewStats, onNavigate }: { role
       {isSeller && <div className="sellerReviewBreakdown" aria-label="Visible customer review counts by rating">
         {[5, 4, 3, 2, 1].map((rating) => <span key={rating}>{rating}★ <strong>{sellerReviewStats?.ratingCounts[rating as 1 | 2 | 3 | 4 | 5] ?? "—"}</strong></span>)}
       </div>}
+      {isSeller && <SellerAnalyticsPanel listingStats={overview.seller?.listingStats} overviewLoading={overviewLoading} overviewError={overviewError} />}
     </>
+  );
+}
+
+function SellerAnalyticsPanel({ listingStats, overviewLoading, overviewError }: { listingStats?: Array<{ _id: string; count: number }>; overviewLoading: boolean; overviewError: string }) {
+  const [sales, setSales] = useState<Order[]>([]);
+  const [analytics, setAnalytics] = useState<SellerSalesAnalytics | null>(null);
+  const [salesLoading, setSalesLoading] = useState(true);
+  const [salesError, setSalesError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSalesLoading(true);
+    setSalesError("");
+    Promise.all([
+      loadData<Order[]>("/orders/sales", controller.signal),
+      loadData<SellerSalesAnalytics>("/orders/sales/analytics", controller.signal)
+    ])
+      .then(([orders, salesAnalytics]) => {
+        setSales(orders);
+        setAnalytics(salesAnalytics);
+      })
+      .catch((reason: unknown) => {
+        if (!(reason instanceof DOMException && reason.name === "AbortError")) {
+          setSalesError(reason instanceof Error ? reason.message : "Could not load seller sales");
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setSalesLoading(false); });
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  const revenueByMonth = new Map((analytics?.monthlyRevenue ?? []).map((item) => [item._id, item.amountMinor]));
+  const recentRevenuePoints = analytics?.monthlyRevenue.length ? lastTwelveMonths(revenueByMonth) : [];
+  const revenuePoints = recentRevenuePoints.some((point) => point.amountMinor > 0) ? recentRevenuePoints : [];
+  const recentSales = sales.slice(0, 5);
+
+  return (
+    <section aria-labelledby="seller-analytics-title" className="adminManagement analyticsPanel">
+      <p className="eyebrow">Your account only</p>
+      <h2 id="seller-analytics-title">Seller performance</h2>
+      {overviewLoading && <div className="adminEmpty" role="status"><strong>Loading your listing analytics...</strong></div>}
+      {!overviewLoading && overviewError && <p className="errorMessage" role="alert">{overviewError}</p>}
+      {!overviewLoading && !overviewError && <CountDistribution
+        emptyMessage="You do not have listing status data yet."
+        items={(listingStats ?? []).map((item) => ({ label: item._id, count: item.count }))}
+        title="Your listing status summary"
+      />}
+      {!salesLoading && !salesError && <CountDistribution
+        emptyMessage="You do not have order status data yet."
+        items={(analytics?.orderStats ?? []).map((item) => ({ label: item._id, count: item.count }))}
+        title="Your orders by fulfillment status"
+      />}
+      <div className="analyticsGrid">
+        <div>
+          {salesLoading && <div className="adminEmpty" role="status"><strong>Loading your sales...</strong></div>}
+          {!salesLoading && salesError && <div role="alert"><p className="errorMessage">{salesError}</p><button className="analyticsRetry" onClick={() => setReloadKey((value) => value + 1)} type="button">Retry</button></div>}
+          {!salesLoading && !salesError && <MonthlyRevenueChart
+            emptyMessage="No paid orders in the recent 12-month period."
+            points={revenuePoints}
+            title="Your monthly paid sales · last 12 months"
+          />}
+        </div>
+        <article className="analyticsCard">
+          <h3>Recent sales activity</h3>
+          {salesLoading && <p className="analyticsEmpty" role="status">Loading recent sales...</p>}
+          {!salesLoading && salesError && <p className="analyticsEmpty" role="alert">Sales activity is unavailable.</p>}
+          {!salesLoading && !salesError && recentSales.length === 0 && <p className="analyticsEmpty">No sales recorded yet.</p>}
+          {!salesLoading && !salesError && recentSales.length > 0 && <ul className="analyticsRecentList">
+            {recentSales.map((order) => (
+              <li key={order._id}>
+                <span>{order.listingSnapshot?.title ?? order.orderNumber}<br />{new Date(order.createdAt).toLocaleDateString()}</span>
+                <strong>{formatMoney(order.amountMinor)}<br />{order.financialStatus} · {order.fulfillmentStatus}</strong>
+              </li>
+            ))}
+          </ul>}
+        </article>
+      </div>
+    </section>
   );
 }
 
@@ -261,7 +357,7 @@ function ListingsPanel({ refreshKey, onEdit, onChanged, onCreate }: { refreshKey
     setMessage("");
     setRemoving(true);
     try {
-      const response = await fetch(`${apiBaseUrl}/listings/${id}`, { method: "DELETE", credentials: "include" });
+      const response = await apiFetch(`/listings/${id}`, { auth: "required", method: "DELETE" });
       const body = await response.json() as { message?: string };
       if (!response.ok) throw new Error(body.message || "Could not remove listing");
       setItems((current) => current.filter((item) => item._id !== id));
@@ -316,7 +412,7 @@ export function WishlistPanel({ refreshKey = 0, onChanged }: { refreshKey?: numb
   async function remove(id: string) {
     setMessage("");
     try {
-      const response = await fetch(`${apiBaseUrl}/users/me/wishlist/${encodeURIComponent(id)}`, { method: "DELETE", credentials: "include" });
+      const response = await apiFetch(`/users/me/wishlist/${encodeURIComponent(id)}`, { auth: "required", method: "DELETE" });
       const body = await response.json() as { message?: string };
       if (!response.ok) throw new Error(body.message || "Could not remove from wishlist");
       setItems((current) => current.filter((item) => item._id !== id));
@@ -361,7 +457,7 @@ function SalesPanel({ refreshKey, onChanged, onViewDetails }: { refreshKey: numb
 
   async function ship(id: string) {
     try {
-      const response = await fetch(`${apiBaseUrl}/orders/${id}/ship`, { method: "PATCH", credentials: "include" });
+      const response = await apiFetch(`/orders/${id}/ship`, { auth: "required", method: "PATCH" });
       const body = await response.json() as { message?: string; data?: Order };
       if (!response.ok) throw new Error(body.message || "Could not mark order shipped");
       setItems((current) => current.map((item) => item._id === id ? body.data ?? { ...item, fulfillmentStatus: "shipped" } : item));
@@ -380,7 +476,7 @@ function SalesPanel({ refreshKey, onChanged, onViewDetails }: { refreshKey: numb
       {!loading && !error && items.length === 0 && <EmptyState title="No sales yet" description="Sales of your active listings will appear here." />}
       {items.length > 0 && <div className="sellerApprovalList">{items.map((item) => (
         <article className="sellerApprovalCard" key={item._id}>
-          <div><strong>{item.listingSnapshot?.title ?? item.orderNumber}</strong><small>{item.orderNumber} · {formatMoney(item.amountMinor)}</small><p>Payment: {item.financialStatus} · Fulfillment: {item.fulfillmentStatus}</p></div>
+          <div><strong>{item.listingSnapshot?.title ?? item.orderNumber}</strong><small>{item.orderNumber} · Buyer: {item.buyerSnapshot?.name ?? "Buyer"} · {formatMoney(item.amountMinor)}</small><p>Payment: {item.financialStatus} · Fulfillment: {item.fulfillmentStatus}</p></div>
           <div className="sellerApprovalActions">
             <button className="outlineButton" type="button" onClick={() => onViewDetails?.(item._id)}>View details</button>
             {item.financialStatus === "paid" && item.fulfillmentStatus === "confirmed" && <button className="button" type="button" onClick={() => ship(item._id)}>Mark shipped</button>}
@@ -406,7 +502,7 @@ function OrdersPanel({ refreshKey, onChanged, isSeller = false, onViewDetails }:
 
   async function deliver(id: string) {
     try {
-      const response = await fetch(`${apiBaseUrl}/orders/${id}/deliver`, { method: "PATCH", credentials: "include" });
+      const response = await apiFetch(`/orders/${id}/deliver`, { auth: "required", method: "PATCH" });
       const body = await response.json() as { message?: string; data?: Order };
       if (!response.ok) throw new Error(body.message || "Could not mark order delivered");
       setItems((current) => current.map((item) => item._id === id ? body.data ?? { ...item, fulfillmentStatus: "delivered" } : item));
@@ -447,7 +543,8 @@ function ReviewForm({ orderId, onDone }: { orderId: string; onDone: (message: st
     const form = new FormData(event.currentTarget);
     try {
       const comment = String(form.get("comment") ?? "").trim();
-      const response = await fetch(`${apiBaseUrl}/orders/${orderId}/review`, {
+      const response = await apiFetch(`/orders/${orderId}/review`, {
+        auth: "required",
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -475,7 +572,8 @@ function ReviewsPanel({ refreshKey }: { refreshKey: number }) {
     const form = new FormData(event.currentTarget);
     const input = { rating: Number(form.get("rating")), comment: String(form.get("comment") ?? "").trim() };
     try {
-      const response = await fetch(`${apiBaseUrl}/reviews/${review._id}`, {
+      const response = await apiFetch(`/reviews/${review._id}`, {
+        auth: "required",
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -565,18 +663,33 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
   const [reviewExists, setReviewExists] = useState<boolean | null>(null);
   const [pendingCancel, setPendingCancel] = useState<OrderDetail | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [sellerView, setSellerView] = useState(false);
 
   const loadOrder = async () => {
     setLoading(true);
     setError("");
     try {
-      const [orderRes, paymentRes] = await Promise.all([
-        loadData<OrderDetail>(`/orders/${orderId}`),
+      // Approved sellers reach this panel for both their sales and their own purchases.
+      // Try the seller-scoped endpoint first, then fall back to the buyer-scoped one.
+      let orderRes: OrderDetail;
+      let viewingAsSeller = false;
+      if (isSeller) {
+        try {
+          orderRes = await loadData<OrderDetail>(`/orders/sales/${orderId}`);
+          viewingAsSeller = true;
+        } catch {
+          orderRes = await loadData<OrderDetail>(`/orders/${orderId}`);
+        }
+      } else {
+        orderRes = await loadData<OrderDetail>(`/orders/${orderId}`);
+      }
+      const [paymentRes] = await Promise.all([
         loadData<PaymentRecord[]>(`/payments/order/${orderId}`).catch(() => []),
         loadData<Review[]>("/users/me/reviews")
           .then((reviews) => { setReviewExists(reviews.some((review) => String(review.orderId) === orderId)); return null; })
           .catch(() => { setReviewExists(null); return null; })
       ]);
+      setSellerView(viewingAsSeller);
       setOrder(orderRes);
       setPayments(paymentRes ?? []);
     } catch (reason: unknown) {
@@ -586,14 +699,14 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
     }
   };
 
-  useEffect(() => { void loadOrder(); }, [orderId]);
+  useEffect(() => { void loadOrder(); }, [orderId, isSeller]);
 
   async function markDelivered() {
     if (!order) return;
     setActionBusy(true);
     setMessage("");
     try {
-      const response = await fetch(`${apiBaseUrl}/orders/${order._id}/deliver`, { method: "PATCH", credentials: "include" });
+      const response = await apiFetch(`/orders/${order._id}/deliver`, { auth: "required", method: "PATCH" });
       const body = await response.json() as { message?: string; data?: OrderDetail };
       if (!response.ok) throw new Error(body.message || "Could not mark order delivered");
       setOrder(body.data ?? { ...order, fulfillmentStatus: "delivered" });
@@ -613,7 +726,8 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
     setCancelling(true);
     setMessage("");
     try {
-      const response = await fetch(`${apiBaseUrl}/orders/${pendingCancel._id}/cancel`, {
+      const response = await apiFetch(`/orders/${pendingCancel._id}/cancel`, {
+        auth: "required",
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -641,7 +755,8 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
     setMessage("");
     const form = new FormData(event.currentTarget);
     try {
-      const response = await fetch(`${apiBaseUrl}/orders/${order._id}/review`, {
+      const response = await apiFetch(`/orders/${order._id}/review`, {
+        auth: "required",
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -874,7 +989,7 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
           <button className="textButton" type="button" onClick={onBack} style={{ marginBottom: 8 }}>← Back to orders</button>
           <p className="eyebrow">Order {order?.orderNumber ?? "Loading..."}</p>
           <h2>{order?.listingSnapshot?.title ?? "Order"}</h2>
-          <p>Seller: {order?.sellerSnapshot?.businessName || order?.sellerSnapshot?.name || "Seller"} · Placed {order ? new Date(order.createdAt).toLocaleDateString() : "..."}</p>
+          <p>{sellerView ? `Buyer: ${order?.buyerSnapshot?.name ?? "Buyer"}` : `Seller: ${order?.sellerSnapshot?.businessName || order?.sellerSnapshot?.name || "Seller"}`} · Placed {order ? new Date(order.createdAt).toLocaleDateString() : "..."}</p>
         </div>
         <span className="adminLiveBadge">{order?.financialStatus} · {order?.fulfillmentStatus}</span>
       </div>
@@ -924,17 +1039,17 @@ function OrderDetailsPanel({ orderId, isSeller, onBack }: { orderId: string; isS
             <div className="checkoutCard">
               <h3>Actions</h3>
               <div className="buttonRow" style={{ flexDirection: "column", alignItems: "stretch" }}>
-                {order.fulfillmentStatus === "pending" && order.financialStatus === "unpaid" && (
+                {!sellerView && order.fulfillmentStatus === "pending" && order.financialStatus === "unpaid" && (
                   <button className="outlineButton" type="button" onClick={() => setPendingCancel(order)} disabled={actionBusy}>
                     Cancel order
                   </button>
                 )}
-                {order.financialStatus === "paid" && order.fulfillmentStatus === "shipped" && (
+                {!sellerView && order.financialStatus === "paid" && order.fulfillmentStatus === "shipped" && (
                   <button className="button" type="button" onClick={markDelivered} disabled={actionBusy}>
                     Mark as delivered
                   </button>
                 )}
-                {order.financialStatus === "paid" && order.fulfillmentStatus === "delivered" && reviewExists === false && (
+                {!sellerView && order.financialStatus === "paid" && order.fulfillmentStatus === "delivered" && reviewExists === false && (
                   <button className="outlineButton" type="button" onClick={() => setShowReview((open) => !open)}>
                     Write a review
                   </button>

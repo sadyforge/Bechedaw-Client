@@ -10,8 +10,7 @@ import {
   saveAccountRestriction
 } from "../../lib/account-restriction";
 import type { AccountRestriction } from "../../lib/account-restriction";
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
+import { apiFetch } from "../../lib/api/client";
 
 function formatDate(value?: string | null): string | null {
   if (!value) return null;
@@ -28,7 +27,7 @@ export default function AccountRestrictedPage() {
   useEffect(() => {
     let active = true;
     setRestriction(readSavedAccountRestriction());
-    fetch(`${apiBaseUrl}/auth/access`, { credentials: "include", cache: "no-store" })
+    apiFetch("/auth/access", { auth: "required" })
       .then(async (response) => {
         const body: unknown = await response.json();
         if (!active) return;

@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { showToast } from "./toast";
+import { apiFetch } from "../lib/api/client";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
 
@@ -14,7 +15,7 @@ export default function BecomeSellerForm({ onSubmitted }: { onSubmitted?: () => 
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`${apiBaseUrl}/seller-applications/mine`, { credentials: "include", cache: "no-store" })
+    apiFetch("/seller-applications/mine", { auth: "required" })
       .then((response) => response.ok ? response.json() as Promise<{ data?: Application | null }> : null)
       .then((body) => setApplication(body?.data ?? null))
       .catch(() => undefined);
@@ -37,7 +38,8 @@ export default function BecomeSellerForm({ onSubmitted }: { onSubmitted?: () => 
       const uploadBody = await uploadResponse.json() as { data?: { url: string }; message?: string };
       if (!uploadResponse.ok || !uploadBody.data?.url) throw new Error(uploadBody.message || "Document upload failed");
 
-      const response = await fetch(`${apiBaseUrl}/seller-applications`, {
+      const response = await apiFetch("/seller-applications", {
+        auth: "required",
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

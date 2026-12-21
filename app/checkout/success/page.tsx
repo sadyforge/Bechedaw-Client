@@ -44,6 +44,7 @@ function CheckoutSuccessContent() {
     }
 
     apiRequest<VerifyResult>("/payments/verify-session", {
+      auth: "required",
       method: "POST",
       body: JSON.stringify({ sessionId })
     })

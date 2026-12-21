@@ -93,12 +93,14 @@ export default function CheckoutPage({ params }: { params: Promise<{ listingId: 
       };
 
       const intent = await apiRequest<CheckoutIntentResponse>("/orders/checkout", {
+        auth: "required",
         method: "POST",
         body: JSON.stringify({ listingId: listing._id, shippingAddress, idempotencyKey: orderKey })
       });
 
       setStepLabel("Redirecting to Stripe...");
       const session = await apiRequest<CheckoutSessionResponse>("/payments/checkout-session", {
+        auth: "required",
         method: "POST",
         body: JSON.stringify({ orderId: intent.data.order._id, idempotencyKey: `session-${orderKey}` })
       });

@@ -130,6 +130,7 @@ export default function HomePage() {
           <article><span>01</span><h3>Create your account</h3><p>Join as a buyer or begin your seller application.</p></article>
           <article><span>02</span><h3>Discover or list</h3><p>Browse real listings or submit your own for moderation.</p></article>
           <article><span>03</span><h3>Pay securely</h3><p>Complete a protected Stripe Checkout payment.</p></article>
+          <article><span>04</span><h3>Receive and review</h3><p>Once your order is delivered, share a review of the product.</p></article>
         </div>
       </section>
 

@@ -5,9 +5,11 @@ import { useDashboardAccess } from "./use-dashboard-access";
 import DashboardAccessError from "./dashboard-access-error";
 import { showToast } from "./toast";
 import ConfirmDialog from "./confirm-dialog";
-import { apiRequest } from "../lib/api/client";
+import { apiFetch, apiRequest } from "../lib/api/client";
 import AdminOrdersPanel from "./admin-orders-panel";
+import AdminSellersPanel from "./admin-sellers-panel";
 import AdminTransactionsPanel from "./admin-transactions-panel";
+import { CountDistribution, lastTwelveMonths, MonthlyRevenueChart } from "./analytics-charts";
 
 type Section = "overview" | "users" | "sellers" | "listings" | "categories" | "orders" | "transactions" | "reviews";
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
@@ -26,6 +28,22 @@ const navigation: Array<{ id: Section; label: string; icon: string }> = [
 type Account = { name?: string; email?: string; image?: string | null };
 type Overview = { admin?: { totalUsers: number; totalSellers: number; totalListings: number; totalOrders: number; totalRevenueMinor: number } };
 type Category = { _id: string; name: string; description?: string | null; createdAt: string };
+type DashboardAnalytics = {
+  userCount: number;
+  sellerCount: number;
+  listingStats: Array<{ _id: string; count: number }>;
+  orderStats: Array<{ _id: string; count: number }>;
+  pendingApplications: number;
+};
+type RevenueMonth = { _id: string; amountMinor: number; orders: number };
+type ListingAnalytics = {
+  statuses: Array<{ _id: string; count: number }>;
+  categories: Array<{ _id: string; count: number; category?: string }>;
+};
+type SellerApplicationAnalytics = {
+  statuses: Array<{ _id: string; count: number }>;
+  monthly: Array<{ _id: string; approved: number; rejected: number }>;
+};
 
 export default function AdminDashboardClient({ initialSection = "overview" }: { initialSection?: Section }) {
   const { checking, accessError } = useDashboardAccess();
@@ -35,7 +53,7 @@ export default function AdminDashboardClient({ initialSection = "overview" }: { 
 
   useEffect(() => {
     fetch(`${authBaseUrl}/get-session`, { credentials: "include", cache: "no-store" }).then((r) => r.json()).then((body) => setAccount(body.user ?? {})).catch(() => undefined);
-    fetch(`${apiBaseUrl}/dashboard/overview`, { credentials: "include", cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((body) => setOverview(body?.data ?? {})).catch(() => undefined);
+    apiFetch("/dashboard/overview", { auth: "required" }).then((r) => r.ok ? r.json() : null).then((body) => setOverview(body?.data ?? {})).catch(() => undefined);
   }, []);
 
   if (checking) return <main className="stateMessage pageShell">Checking dashboard access...</main>;
@@ -69,7 +87,7 @@ export default function AdminDashboardClient({ initialSection = "overview" }: { 
         </header>
         {section === "overview" && <OverviewPanel admin={admin} onNavigate={go} />}
         {section === "users" && <AdminUsersPanel />}
-        {section === "sellers" && <SellerApprovalPanel />}
+        {section === "sellers" && <AdminSellersPanel />}
         {section === "listings" && <ListingModerationPanel />}
         {section === "categories" && <CategoryManagementPanel />}
         {section === "orders" && <AdminOrdersPanel />}
@@ -111,7 +129,7 @@ function AdminReviewsPanel() {
       const query = new URLSearchParams({ limit: "100" });
       if (status) query.set("status", status);
       if (rating) query.set("rating", rating);
-      const response = await fetch(`${apiBaseUrl}/admin/reviews?${query}`, { credentials: "include", cache: "no-store" });
+      const response = await apiFetch(`/admin/reviews?${query}`, { auth: "required" });
       const body = await response.json() as { data?: { items: ModeratedReview[]; totals: typeof totals }; message?: string };
       if (!response.ok) throw new Error(body.message || "Could not load reviews");
       setReviews(body.data?.items ?? []);
@@ -127,7 +145,8 @@ function AdminReviewsPanel() {
   async function moderate(review: ModeratedReview) {
     const action = review.status === "visible" ? "hide" : "restore";
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/reviews/${review._id}/${action}`, {
+      const response = await apiFetch(`/admin/reviews/${review._id}/${action}`, {
+        auth: "required",
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -188,7 +207,100 @@ function OverviewPanel({ admin, onNavigate }: { admin?: Overview["admin"]; onNav
         <button type="button" onClick={() => onNavigate("sellers")}><strong>Review sellers</strong><span>Applications and approvals</span></button>
         <button type="button" onClick={() => onNavigate("listings")}><strong>Moderate listings</strong><span>Approve and publish inventory</span></button>
       </div>
+      <AdminAnalyticsPanel />
     </>
+  );
+}
+
+function AdminAnalyticsPanel() {
+  const [analytics, setAnalytics] = useState<{
+    overview: DashboardAnalytics;
+    revenue: RevenueMonth[];
+    listings: ListingAnalytics;
+    applications: SellerApplicationAnalytics;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const now = new Date();
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
+    const from = `${start.getUTCFullYear()}-${String(start.getUTCMonth() + 1).padStart(2, "0")}-01`;
+    setLoading(true);
+    setError("");
+
+    Promise.all([
+      apiRequest<DashboardAnalytics>("/admin/stats/overview", { auth: "required", signal: controller.signal }),
+      apiRequest<RevenueMonth[]>(`/admin/stats/revenue?from=${from}`, { auth: "required", signal: controller.signal }),
+      apiRequest<ListingAnalytics>("/admin/stats/listings", { auth: "required", signal: controller.signal }),
+      apiRequest<SellerApplicationAnalytics>(`/admin/stats/seller-applications?from=${from}`, { auth: "required", signal: controller.signal })
+    ])
+      .then(([overview, revenue, listings, applications]) => {
+        setAnalytics({ overview: overview.data, revenue: revenue.data, listings: listings.data, applications: applications.data });
+      })
+      .catch((reason: unknown) => {
+        if (!(reason instanceof DOMException && reason.name === "AbortError")) {
+          setError(reason instanceof Error ? reason.message : "Could not load platform analytics");
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  const revenueByMonth = new Map((analytics?.revenue ?? []).map((item) => [item._id, item.amountMinor]));
+  const revenuePoints = analytics?.revenue.length ? lastTwelveMonths(revenueByMonth) : [];
+  const listings = analytics?.listings;
+  const approvalsByMonth = new Map((analytics?.applications.monthly ?? []).map((item) => [item._id, item.approved]));
+  const approvalPoints = analytics?.applications.monthly.length ? lastTwelveMonths(approvalsByMonth) : [];
+
+  return (
+    <section aria-labelledby="admin-analytics-title" className="adminManagement analyticsPanel">
+      <p className="eyebrow">Platform-wide reporting</p>
+      <h2 id="admin-analytics-title">Marketplace analytics</h2>
+      {loading && <div className="adminEmpty" role="status"><strong>Loading platform analytics...</strong></div>}
+      {!loading && error && <div role="alert"><p className="errorMessage">{error}</p><button className="analyticsRetry" onClick={() => setReloadKey((value) => value + 1)} type="button">Retry</button></div>}
+      {!loading && !error && analytics && <>
+        <div className="analyticsMetrics">
+          <div className="analyticsMetric">Registered accounts<strong>{analytics.overview.userCount.toLocaleString()}</strong></div>
+          <div className="analyticsMetric">Seller accounts<strong>{analytics.overview.sellerCount.toLocaleString()}</strong></div>
+          <div className="analyticsMetric">Pending applications<strong>{analytics.overview.pendingApplications.toLocaleString()}</strong></div>
+        </div>
+        <div className="analyticsGrid">
+          <MonthlyRevenueChart emptyMessage="No paid revenue recorded in the recent 12-month period." points={revenuePoints} title="Monthly paid revenue · last 12 months" />
+          <CountDistribution
+            emptyMessage="No listing status data is available."
+            items={(listings?.statuses ?? []).map((item) => ({ label: item._id, count: item.count }))}
+            title="Listing status distribution · all listings"
+          />
+          <CountDistribution
+            emptyMessage="No order status data is available."
+            items={analytics.overview.orderStats.map((item) => ({ label: item._id, count: item.count }))}
+            title="Orders by fulfillment status"
+          />
+          <CountDistribution
+            emptyMessage="No category listing data is available."
+            items={(listings?.categories ?? []).map((item) => ({ label: item.category || "Uncategorized", count: item.count }))}
+            title="Top categories by listing count"
+          />
+          <CountDistribution
+            emptyMessage="No seller application data is available."
+            items={(analytics.applications.statuses ?? []).map((item) => ({ label: item._id, count: item.count }))}
+            title="Seller application status distribution"
+          />
+          <MonthlyRevenueChart
+            emptyMessage="No seller applications were reviewed in the recent 12-month period."
+            formatValue={(value) => `${value.toLocaleString()} applications`}
+            note="Applications approved per month, grouped by review date."
+            points={approvalPoints}
+            title="Monthly seller approvals · last 12 months"
+            unitLabel="applications"
+          />
+        </div>
+      </>}
+    </section>
   );
 }
 
@@ -267,7 +379,7 @@ function AdminUsersPanel() {
       const query = new URLSearchParams({ page: String(page), limit: "20" });
       if (search.trim()) query.set("search", search.trim());
       if (statusFilter) query.set("status", statusFilter);
-      apiRequest<Paginated<AdminUser>>(`/admin/users?${query}`, { signal: controller.signal })
+      apiRequest<Paginated<AdminUser>>(`/admin/users?${query}`, { auth: "required", signal: controller.signal })
         .then((result) => {
           setUsers(result.data.items ?? []);
           setTotal(result.data.total);
@@ -295,7 +407,7 @@ function AdminUsersPanel() {
     setDetailsError("");
     setOrdersVisible(false);
     setOrders([]);
-    apiRequest<AdminUserDetails>(`/admin/users/${encodeURIComponent(selectedUserId)}`, { signal: controller.signal })
+    apiRequest<AdminUserDetails>(`/admin/users/${encodeURIComponent(selectedUserId)}`, { auth: "required", signal: controller.signal })
       .then((result) => setDetails(result.data))
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) setDetailsError(reason instanceof Error ? reason.message : "Could not load user details");
@@ -310,7 +422,7 @@ function AdminUsersPanel() {
     setOrdersLoading(true);
     setOrdersError("");
     const query = new URLSearchParams({ page: String(ordersPage), limit: "10" });
-    apiRequest<Paginated<AdminUserOrder>>(`/admin/users/${encodeURIComponent(selectedUserId)}/orders?${query}`, { signal: controller.signal })
+    apiRequest<Paginated<AdminUserOrder>>(`/admin/users/${encodeURIComponent(selectedUserId)}/orders?${query}`, { auth: "required", signal: controller.signal })
       .then((result) => {
         setOrders(result.data.orders ?? []);
         setOrdersTotalPages(result.data.totalPages);
@@ -345,6 +457,7 @@ function AdminUsersPanel() {
     try {
       if (action.action === "promote") {
         const result = await apiRequest<{ user: AdminUserDetails }>(`/admin/users/${encodeURIComponent(action.user._id)}/promote`, {
+          auth: "required",
           method: "PATCH",
           body: JSON.stringify({ businessName: businessName.trim(), businessDescription: businessDescription.trim() })
         });
@@ -360,6 +473,7 @@ function AdminUsersPanel() {
         showToast("User promoted and approved as seller");
       } else {
         await apiRequest(`/admin/users/${encodeURIComponent(action.user._id)}/${action.action}`, {
+          auth: "required",
           method: "PATCH",
           body: JSON.stringify(action.action === "ban" ? { reason: banReason.trim() } : {})
         });
@@ -545,7 +659,8 @@ function CategoryManagementPanel() {
     setError("");
     setSuccess("");
     try {
-      const response = await fetch(`${apiBaseUrl}/categories${editing ? `/${editing._id}` : ""}`, {
+      const response = await apiFetch(`/categories${editing ? `/${editing._id}` : ""}`, {
+        auth: "required",
         method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -571,7 +686,7 @@ function CategoryManagementPanel() {
     setError("");
     setSuccess("");
     try {
-      const response = await fetch(`${apiBaseUrl}/categories/${category._id}`, { method: "DELETE", credentials: "include" });
+      const response = await apiFetch(`/categories/${category._id}`, { auth: "required", method: "DELETE" });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || "Could not delete category");
       setSuccess("Category deleted.");
@@ -634,44 +749,6 @@ function CategoryManagementPanel() {
   );
 }
 
-function SellerApprovalPanel() {
-  const [applications, setApplications] = useState<Array<{ _id: string; businessName: string; businessDescription: string; userId: string; status: string }>>([]);
-  const [message, setMessage] = useState("");
-  const load = async () => {
-    try {
-      const response = await fetch(`${apiBaseUrl}/admin/seller-applications?status=pending`, { credentials: "include" });
-      const body = await response.json();
-      setApplications(body.data ?? []);
-    } catch {
-      setMessage("Could not load seller applications");
-    }
-  };
-  useEffect(() => { void load(); }, []);
-  async function review(id: string, decision: "approve" | "reject") {
-    const response = await fetch(`${apiBaseUrl}/admin/seller-applications/${id}/${decision}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "include", body: "{}" });
-    const body = await response.json();
-    setMessage(body.message);
-    if (response.ok) void load();
-  }
-  return (
-    <section className="adminManagement">
-      <div className="adminPanelHeading"><div><p className="eyebrow">Seller moderation</p><h2>Pending seller applications</h2><p>Review business details and approve or reject seller access.</p></div><span className="adminLiveBadge">{applications.length} pending</span></div>
-      <div className="sellerApprovalList">
-        {applications.length === 0 ? <div className="adminEmpty"><strong>No pending applications</strong><p>New seller registrations will appear here.</p></div> : applications.map((application) => (
-          <article className="sellerApprovalCard" key={application._id}>
-            <div><strong>{application.businessName}</strong><small>User ID: {application.userId}</small><p>{application.businessDescription}</p></div>
-            <div className="sellerApprovalActions">
-              <button className="button" type="button" onClick={() => review(application._id, "approve")}>Approve</button>
-              <button className="outlineButton" type="button" onClick={() => review(application._id, "reject")}>Reject</button>
-            </div>
-          </article>
-        ))}
-      </div>
-      {message && <p className="successMessage">{message}</p>}
-    </section>
-  );
-}
-
 function ListingModerationPanel() {
   const [listings, setListings] = useState<Array<{ _id: string; title: string; sellerId: string; status: string; priceMinor: number; currency?: string; location?: string; rejectionReason?: string | null }>>([]);
   const [message, setMessage] = useState("");
@@ -680,7 +757,7 @@ function ListingModerationPanel() {
   const load = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/listings`, { credentials: "include", cache: "no-store" });
+      const response = await apiFetch("/admin/listings", { auth: "required" });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || "Could not load listings");
       setListings(body.data ?? []);
@@ -695,7 +772,8 @@ function ListingModerationPanel() {
 
   async function review(id: string, decision: "approve" | "reject") {
     // Rejection reason is optional; the backend stores null when none is given.
-    const response = await fetch(`${apiBaseUrl}/listings/${id}/${decision}`, {
+    const response = await apiFetch(`/listings/${id}/${decision}`, {
+      auth: "required",
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",

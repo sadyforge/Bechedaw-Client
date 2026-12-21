@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import DashboardSubpage from "../../../../components/dashboard-subpage";
 import ConfirmDialog from "../../../../components/confirm-dialog";
 import { showToast } from "../../../../components/toast";
+import { apiFetch } from "../../../../lib/api/client";
 
 type Listing = {
   _id: string;
@@ -16,8 +17,6 @@ type Listing = {
   createdAt?: string;
   rejectionReason?: string | null;
 };
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
 
 function formatMoney(minor: number, currency = "BDT") {
   return `${(minor / 100).toLocaleString()} ${currency}`;
@@ -35,7 +34,7 @@ export default function SellerListingsPage() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`${apiBaseUrl}/listings/mine`, { credentials: "include", cache: "no-store" });
+      const response = await apiFetch("/listings/mine", { auth: "required" });
       const body = await response.json() as { data?: Listing[]; message?: string };
       if (!response.ok) throw new Error(body.message || "Could not load listings");
       setItems(body.data ?? []);
@@ -52,7 +51,7 @@ export default function SellerListingsPage() {
     setMessage("");
     setRemoving(true);
     try {
-      const response = await fetch(`${apiBaseUrl}/listings/${id}`, { method: "DELETE", credentials: "include" });
+      const response = await apiFetch(`/listings/${id}`, { auth: "required", method: "DELETE" });
       const body = await response.json() as { message?: string };
       if (!response.ok) throw new Error(body.message || "Could not remove listing");
       setItems((current) => current.filter((item) => item._id !== id));

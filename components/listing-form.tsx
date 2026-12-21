@@ -2,6 +2,7 @@
 
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { apiFetch } from "../lib/api/client";
 import { showToast } from "./toast";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000/api/v1";
@@ -56,7 +57,7 @@ export default function ListingForm({ listingId, onSubmitted, onCancel }: Props)
         .then((response) => response.json() as Promise<{ data?: Category[] }>)
         .catch(() => ({ data: [] as Category[] })),
       listingId
-        ? fetch(`${apiBaseUrl}/listings/mine/${listingId}`, { credentials: "include", cache: "no-store" }).then((response) => response.ok ? response.json() as Promise<{ data?: Listing }> : null)
+        ? apiFetch(`/listings/mine/${listingId}`, { auth: "required" }).then((response) => response.ok ? response.json() as Promise<{ data?: Listing }> : null)
         : Promise.resolve(null)
     ])
       .then(([categoryBody, listingBody]) => {
@@ -137,7 +138,8 @@ export default function ListingForm({ listingId, onSubmitted, onCancel }: Props)
         priceMinor: Math.round(priceInput * 100),
         images: [...existingImages, ...uploaded]
       };
-      const response = await fetch(listingId ? `${apiBaseUrl}/listings/${listingId}` : `${apiBaseUrl}/listings`, {
+      const response = await apiFetch(listingId ? `/listings/${listingId}` : "/listings", {
+        auth: "required",
         method: listingId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

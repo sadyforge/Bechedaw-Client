@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { showToast } from "./toast";
 
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
@@ -10,6 +10,9 @@ type SessionResponse = { user?: SessionUser | null } | null;
 
 export default function SiteNav() {
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuButton = useRef<HTMLButtonElement>(null);
+  const mobileMenu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch(`${authBaseUrl}/get-session`, { credentials: "include", cache: "no-store" })
@@ -18,7 +21,22 @@ export default function SiteNav() {
       .catch(() => setUser(null));
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const firstLink = mobileMenu.current?.querySelector<HTMLElement>("a, summary");
+    firstLink?.focus();
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+        mobileMenuButton.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
+
   async function logout() {
+    setMobileMenuOpen(false);
     await fetch(`${authBaseUrl}/sign-out`, { method: "POST", credentials: "include" });
     setUser(null);
     showToast("You have been logged out");
@@ -34,16 +52,43 @@ export default function SiteNav() {
   const wishlistHref = approvedSeller ? "/dashboard/seller/wishlist" : "/dashboard/user/wishlist";
   const listingsHref = "/dashboard/seller?section=listings";
   const initials = (user?.name ?? user?.email ?? "U").slice(0, 1).toUpperCase();
+  const closeMobileMenu = () => setMobileMenuOpen(false);
+  const renderUserMenu = () => <div className="userMenu">
+    <details><summary><span className="avatar">{user?.image ? <img src={user.image} alt="" /> : initials}</span><span className="userLabel">{user?.name ?? user?.email}<small>{sellerLabel}</small></span></summary>
+      <div className="userDropdown"><div className="dropdownHeader"><strong>{user?.name ?? "Welcome back"}</strong><span>{user?.email}</span></div><a href={dashboardHref} onClick={closeMobileMenu}>Dashboard</a>{approvedSeller && <a href={listingsHref} onClick={closeMobileMenu}>My Listings</a>}{user?.role !== "admin" && <a href={ordersHref} onClick={closeMobileMenu}>My Orders</a>}{user?.role !== "admin" && <a href={wishlistHref} onClick={closeMobileMenu}>My Wishlist</a>}<a href={profileHref} onClick={closeMobileMenu}>Profile Settings</a><button type="button" onClick={logout}>Log out <span>↗</span></button></div>
+    </details>
+  </div>;
+  const renderAccountActions = () => user
+    ? renderUserMenu()
+    : <div className="navActions"><a className="textButton" href="/login" onClick={closeMobileMenu}>Log in</a><a className="button" href="/register" onClick={closeMobileMenu}>Start selling</a></div>;
 
   return <>
     <nav className="nav">
       <a className="brand" href="/">Bechedaw<span>.com</span></a>
-      <div className="navLinks"><a href="/browse">Browse Listings</a><a href="/assistant">AI Assistant</a><a href="/#how-it-works">How it works</a><a href="/about">About us</a></div>
-      {!user ? <div className="navActions"><a className="textButton" href="/login">Log in</a><a className="button" href="/register">Start selling</a></div> : <div className="userMenu">
-        <details><summary><span className="avatar">{user.image ? <img src={user.image} alt="" /> : initials}</span><span className="userLabel">{user.name ?? user.email}<small>{sellerLabel}</small></span></summary>
-          <div className="userDropdown"><div className="dropdownHeader"><strong>{user.name ?? "Welcome back"}</strong><span>{user.email}</span></div><a href={dashboardHref}>Dashboard</a>{approvedSeller && <a href={listingsHref}>My Listings</a>}{user.role !== "admin" && <a href={ordersHref}>My Orders</a>}{user.role !== "admin" && <a href={wishlistHref}>My Wishlist</a>}<a href={profileHref}>Profile Settings</a><button type="button" onClick={logout}>Log out <span>↗</span></button></div>
-        </details>
-      </div>}
+      <div className="navLinks"><a href="/browse">Browse Listings</a><a href="/categories">Categories</a><a href="/assistant">AI Assistant</a><a href="/#how-it-works">How it works</a><a href="/about">About us</a><a href="/contact">Contact</a></div>
+      <div className="desktopAccountActions">{renderAccountActions()}</div>
+      <button
+        ref={mobileMenuButton}
+        aria-controls="mobile-primary-navigation"
+        aria-expanded={mobileMenuOpen}
+        aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+        className="mobileMenuButton"
+        onClick={() => setMobileMenuOpen((open) => !open)}
+        type="button"
+      >
+        <span aria-hidden="true">{mobileMenuOpen ? "×" : "☰"}</span>
+      </button>
     </nav>
+    <div className="mobileMenu" hidden={!mobileMenuOpen} id="mobile-primary-navigation" ref={mobileMenu}>
+      <nav aria-label="Mobile navigation" className="mobileMenuLinks">
+        <a href="/browse" onClick={closeMobileMenu}>Browse Listings</a>
+        <a href="/categories" onClick={closeMobileMenu}>Categories</a>
+        <a href="/assistant" onClick={closeMobileMenu}>AI Assistant</a>
+        <a href="/#how-it-works" onClick={closeMobileMenu}>How it works</a>
+        <a href="/about" onClick={closeMobileMenu}>About us</a>
+        <a href="/contact" onClick={closeMobileMenu}>Contact</a>
+      </nav>
+      <div className="mobileMenuAccount">{renderAccountActions()}</div>
+    </div>
   </>;
 }

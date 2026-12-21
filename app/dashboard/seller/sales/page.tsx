@@ -1,2 +1,5 @@
-import DashboardSubpage from "../../../../components/dashboard-subpage";
-export default function SalesPage() { return <DashboardSubpage title="My sales" eyebrow="Seller area" role="Approved seller" links={[{label:"Overview",href:"/dashboard/seller"},{label:"My Listings",href:"/dashboard/seller?section=listings"},{label:"My Purchases",href:"/dashboard/seller?section=purchases"}]}><p className="eyebrow">Orders received</p><h2>Seller sales</h2><div className="dashboardTable"><div className="tableRow tableHead"><span>Buyer / listing</span><span>Amount / payment</span><span>Order status</span></div><div className="emptyDashboard compact"><strong>No sales yet</strong><p>Paid orders will show buyer information and shipping actions here.</p></div></div></DashboardSubpage>; }
+import { redirect } from "next/navigation";
+
+export default function SalesPage() {
+  redirect("/dashboard/seller?section=sales");
+}
