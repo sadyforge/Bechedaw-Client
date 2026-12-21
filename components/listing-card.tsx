@@ -11,6 +11,7 @@ export type ListingCardData = {
   condition: string;
   location: string;
   images: string[];
+  categoryName?: string | null;
 };
 
 export default function ListingCard({ listing }: { listing: ListingCardData }) {
@@ -19,11 +20,15 @@ export default function ListingCard({ listing }: { listing: ListingCardData }) {
       <a className="listingCardLink" href={`/listings/${listing._id}`}>
         <div className="listingImage">{listing.images[0] ? <img src={listing.images[0]} alt={listing.title} loading="lazy" /> : <span>Bechedaw</span>}</div>
         <div className="listingCardBody">
-          <span className="condition">{listing.condition}</span>
+          <div className="listingCardMeta">
+            <span className="condition">{listing.condition}</span>
+            {listing.categoryName && <span className="listingCategory">{listing.categoryName}</span>}
+          </div>
           <h3>{listing.title}</h3>
           <p>{listing.description}</p>
           <strong>{(listing.priceMinor / 100).toLocaleString()} {listing.currency}</strong>
           <small>{listing.location}</small>
+          <span className="viewDetailsButton" aria-hidden="true">View details <span>↗</span></span>
         </div>
       </a>
       <WishlistButton listingId={listing._id} className="listingWishlistButton" />

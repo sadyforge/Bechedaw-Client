@@ -5,6 +5,7 @@ import { useDashboardAccess } from "./use-dashboard-access";
 import DashboardAccessError from "./dashboard-access-error";
 import { showToast } from "./toast";
 import ConfirmDialog from "./confirm-dialog";
+import NotificationBell from "./notification-bell";
 import { apiFetch, apiRequest } from "../lib/api/client";
 import AdminOrdersPanel from "./admin-orders-panel";
 import AdminSellersPanel from "./admin-sellers-panel";
@@ -83,7 +84,7 @@ export default function AdminDashboardClient({ initialSection = "overview" }: { 
       <section className="adminMain">
         <header className="adminTopbar">
           <div><p className="eyebrow">Platform control</p><h1>{title}</h1></div>
-          <span className="adminLiveBadge">Admin access</span>
+          <div className="topbarActions"><NotificationBell /><span className="adminLiveBadge">Admin access</span></div>
         </header>
         {section === "overview" && <OverviewPanel admin={admin} onNavigate={go} />}
         {section === "users" && <AdminUsersPanel />}

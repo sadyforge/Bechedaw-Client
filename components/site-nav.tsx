@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import NotificationBell from "./notification-bell";
 import { showToast } from "./toast";
 
 const authBaseUrl = process.env.NEXT_PUBLIC_AUTH_BASE_URL ?? "http://localhost:5000/api/auth";
@@ -62,11 +63,24 @@ export default function SiteNav() {
     ? renderUserMenu()
     : <div className="navActions"><a className="textButton" href="/login" onClick={closeMobileMenu}>Log in</a><a className="button" href="/register" onClick={closeMobileMenu}>Start selling</a></div>;
 
+  const renderSearchForm = () => <form className="navSearch" action="/browse" method="get" role="search">
+    <span className="navSearchIcon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="11" cy="11" r="7" /><path d="m20 20-3.2-3.2" />
+      </svg>
+    </span>
+    <input aria-label="Search products" name="search" placeholder="Search products..." type="search" />
+  </form>;
+
   return <>
     <nav className="nav">
       <a className="brand" href="/">Bechedaw<span>.com</span></a>
-      <div className="navLinks"><a href="/browse">Browse Listings</a><a href="/categories">Categories</a><a href="/assistant">AI Assistant</a><a href="/#how-it-works">How it works</a><a href="/about">About us</a><a href="/contact">Contact</a></div>
-      <div className="desktopAccountActions">{renderAccountActions()}</div>
+      <div className="navLinks"><a href="/browse">Browse Listings</a><a href="/categories">Categories</a><a href="/assistant">AI Assistant</a><a href="/about">About us</a><a href="/contact">Contact</a></div>
+      <div className="navRight">
+        {renderSearchForm()}
+        {user && <NotificationBell />}
+        <div className="desktopAccountActions">{renderAccountActions()}</div>
+      </div>
       <button
         ref={mobileMenuButton}
         aria-controls="mobile-primary-navigation"
@@ -84,11 +98,11 @@ export default function SiteNav() {
         <a href="/browse" onClick={closeMobileMenu}>Browse Listings</a>
         <a href="/categories" onClick={closeMobileMenu}>Categories</a>
         <a href="/assistant" onClick={closeMobileMenu}>AI Assistant</a>
-        <a href="/#how-it-works" onClick={closeMobileMenu}>How it works</a>
         <a href="/about" onClick={closeMobileMenu}>About us</a>
         <a href="/contact" onClick={closeMobileMenu}>Contact</a>
       </nav>
-      <div className="mobileMenuAccount">{renderAccountActions()}</div>
+      <div className="mobileMenuSearch">{renderSearchForm()}</div>
+      <div className="mobileMenuAccount">{user && <NotificationBell />}{renderAccountActions()}</div>
     </div>
   </>;
 }

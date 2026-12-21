@@ -7,6 +7,7 @@ import BecomeSellerForm from "./become-seller-form";
 import ListingForm from "./listing-form";
 import ProfileSettingsForm from "./profile-settings-form";
 import ConfirmDialog from "./confirm-dialog";
+import NotificationBell from "./notification-bell";
 import { showToast } from "./toast";
 import { apiFetch, apiRequest } from "../lib/api/client";
 import { CountDistribution, lastTwelveMonths, MonthlyRevenueChart } from "./analytics-charts";
@@ -186,7 +187,7 @@ export default function RoleDashboardClient({ role, initialSection = "overview" 
       <section className="adminMain">
         <header className="adminTopbar">
           <div><p className="eyebrow">{isSeller ? "Seller workspace" : "Your account"}</p><h1>{title}</h1></div>
-          <span className="adminLiveBadge">{isSeller ? "Approved seller" : "Buyer account"}</span>
+          <div className="topbarActions"><NotificationBell /><span className="adminLiveBadge">{isSeller ? "Approved seller" : "Buyer account"}</span></div>
         </header>
         {section === "overview" && <OverviewPanel role={role} overview={overview} overviewLoading={overviewLoading} overviewError={overviewError} sellerReviewStats={sellerReviewStats} onNavigate={go} />}
         {section === "listings" && <ListingsPanel refreshKey={refreshKey} onEdit={(id) => go("edit", id)} onChanged={reload} onCreate={() => go("create")} />}
