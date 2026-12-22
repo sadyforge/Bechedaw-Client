@@ -81,7 +81,6 @@ export default function HomePage() {
         </p>
         <div className="heroActions">
           <a className="button" href="/browse">Explore listings</a>
-          <a className="outlineButton" href="/assistant">Ask the AI assistant</a>
           <a className="outlineButton" href="/register">Start selling</a>
         </div>
       </section>
